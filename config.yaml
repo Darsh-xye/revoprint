@@ -1,0 +1,134 @@
+# =============================================================================
+# RevoPrint configuration
+# All hyperparameters live here. Every script accepts `--config config.yaml`
+# and `--smoke-test`; with `--smoke-test` the `smoke_test:` section at the
+# bottom is deep-merged on top of everything else (tiny, CPU-friendly run).
+# =============================================================================
+
+seed: 42
+
+paths:
+  # Folder that contains SOCOFing (the loader searches below it for a folder
+  # that has a `Real/` sub-folder, so `/content/data` works too).
+  data_root: data
+  # Where checkpoints / caches / logs go (Colab: a Google Drive folder).
+  out_dir: runs/default
+  # Where plots, metric JSON files and RESULTS.md go.
+  results_dir: results
+  # Local (non-Drive) cache of the decoded image array -> fast re-runs.
+  cache_dir: data/cache
+
+data:
+  img_size: 112                 # images are padded to square, then resized
+  # Split is by SUBJECT (person), so no finger of a test person is ever seen
+  # in training. Each finger (subject + hand + finger name) is one identity.
+  split: {train: 0.7, val: 0.1, test: 0.2}
+  # SOCOFing altered sub-folders to include (Real/ is always included).
+  altered_levels: [Altered-Easy, Altered-Medium, Altered-Hard]
+  max_identities: null          # optional cap on identities (debugging)
+
+augment:                        # applied on the GPU, batch-wise
+  rotation_deg: 20              # random rotation in [-20, +20] degrees
+  translate_frac: 0.08          # random shift up to 8% of image size
+  occlusion_prob: 0.5           # probability of a partial-print crop
+  occlusion_max_frac: 0.4       # up to 40% of the print removed
+  contrast_range: [0.7, 1.3]
+  brightness: 0.1
+  blur_prob: 0.3
+  noise_std: 0.04
+
+encoder:
+  name: resnet18                # registry key, see src/encoders/__init__.py
+  pretrained: true              # ImageNet weights from download.pytorch.org
+  embedding_dim: 512
+  loss: arcface                 # arcface | triplet (fallback)
+  arcface: {scale: 32.0, margin: 0.3}
+  triplet: {margin: 0.3, classes_per_batch: 64, samples_per_class: 4}
+  epochs: 30
+  batch_size: 256               # fits easily in a 15 GB T4 with AMP
+  lr: 0.001
+  head_lr_mult: 10.0            # ArcFace class-centre weights learn faster
+  weight_decay: 0.0005
+  warmup_epochs: 1
+  amp: true                     # mixed precision (only used on CUDA)
+  eval_every: 1                 # validation EER every N epochs
+  max_val_impostors: 100000
+
+protection:
+  conditioning: film            # film (key gates hidden units) | concat
+  key_mixing: true              # key-seeded orthogonal mixing of the output
+  attacker_uses_key: false      # adversary = database thief (true: stolen-key attacker, see DECISIONS.md)
+  key_dim: 128                  # secret key -> 128-d vector
+  template_dim: 256             # stored template size (power of 2 for key mixing)
+  hidden_dim: 1024
+  num_layers: 3
+  dropout: 0.0
+  attacker_hidden_dim: 1024
+  attacker_layers: 3
+  aug_views: 3                  # augmented embedding views per train image
+  epochs: 60
+  steps_per_epoch: 200
+  classes_per_batch: 128        # P (identities) ...
+  samples_per_class: 4          # ... x K (samples) = 512 embeddings / batch
+  lr: 0.0005
+  attacker_lr: 0.001
+  attacker_steps: 1             # attacker updates per protector update
+  # loss weights
+  w_match: 1.0
+  w_geometry: 1.0               # keep same-key cosine structure of the CNN
+  w_unlink: 1.0
+  w_irrev: 0.5
+  adv_warmup_epochs: 5          # ramp the adversarial weight up from 0
+  margin_pos: 0.6               # genuine same-key cosine should be > this
+  margin_neg: 0.2               # impostor cosine should be < this
+
+biohash:
+  n_bits: 256
+
+evaluation:
+  batch_size: 512
+  max_impostors: 200000
+  rotations: [0, 10, 20, 30]
+  partial_keep: [1.0, 0.7, 0.5] # 1.0 = full, 0.7 = 30% missing, 0.5 = 50% missing
+  attacker_epochs: 30           # fresh attacker trained during evaluation
+  attacker_steps_per_epoch: 200
+  attacker_batch_size: 512
+
+# ----------------------------------------------------------------------------
+# --smoke-test: tiny synthetic run that finishes in about a minute on a CPU.
+# ----------------------------------------------------------------------------
+smoke_test:
+  paths:
+    data_root: data/synthetic
+    out_dir: runs/smoke
+    results_dir: results/smoke
+    cache_dir: data/cache_smoke
+  synthetic: {n_subjects: 20, fingers_per_subject: 2, seed: 0}
+  data: {img_size: 64}
+  encoder:
+    pretrained: false
+    epochs: 1
+    batch_size: 32
+    amp: false
+    max_val_impostors: 2000
+    triplet: {classes_per_batch: 8, samples_per_class: 4}
+  protection:
+    hidden_dim: 128
+    attacker_hidden_dim: 128
+    template_dim: 64
+    key_dim: 32
+    aug_views: 1
+    epochs: 1
+    steps_per_epoch: 5
+    classes_per_batch: 8
+    samples_per_class: 2
+    adv_warmup_epochs: 0
+  biohash: {n_bits: 64}
+  evaluation:
+    batch_size: 64
+    max_impostors: 2000
+    rotations: [0, 20]
+    partial_keep: [1.0, 0.5]
+    attacker_epochs: 1
+    attacker_steps_per_epoch: 5
+    attacker_batch_size: 32

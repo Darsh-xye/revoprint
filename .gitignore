@@ -1,0 +1,33 @@
+# ---- data (never commit the dataset) ----
+data/
+*.zip
+*.BMP
+*.bmp
+# ---- runs / checkpoints (large) ----
+runs/
+*.pt
+*.pth
+*.ckpt
+!checkpoints/demo/*.pt
+# ---- smoke / sanity results (meaningless numbers) ----
+results/smoke/
+results/sanity/
+results/sA/
+results/sB/
+results/scores/
+# ---- secrets ----
+.env
+.env.*
+kaggle.json
+access_token
+*.token
+.streamlit/secrets.toml
+# ---- python / tooling ----
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+.venv/
+venv/
+.DS_Store
