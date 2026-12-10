@@ -1,0 +1,9 @@
+# Requirements for Streamlit Community Cloud (it reads this file because it sits next to the
+# app's entry point). CPU-only PyTorch keeps the install small and fast.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
+numpy
+opencv-python-headless
+PyYAML
+streamlit

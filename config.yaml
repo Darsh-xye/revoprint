@@ -44,7 +44,7 @@ encoder:
   loss: arcface                 # arcface | triplet (fallback)
   arcface: {scale: 32.0, margin: 0.3}
   triplet: {margin: 0.3, classes_per_batch: 64, samples_per_class: 4}
-  epochs: 30
+  epochs: 40
   batch_size: 256               # fits easily in a 15 GB T4 with AMP
   lr: 0.001
   head_lr_mult: 10.0            # ArcFace class-centre weights learn faster

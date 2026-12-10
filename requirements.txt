@@ -1,0 +1,15 @@
+# Core (Colab already ships torch/torchvision with CUDA; pip keeps them)
+torch>=2.1
+torchvision>=0.16
+numpy>=1.24
+opencv-python-headless>=4.8
+scikit-learn>=1.3
+matplotlib>=3.7
+PyYAML>=6.0
+# Demo
+streamlit>=1.30
+# Dataset download (new-style KAGGLE_API_TOKEN needs >= 1.8.0)
+kaggle>=1.8.0
+# Tests / notebook tooling
+pytest>=7.4
+nbformat>=5.9
