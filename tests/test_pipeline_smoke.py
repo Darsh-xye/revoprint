@@ -37,7 +37,7 @@ def test_full_pipeline_and_resume(smoke_cfg, tmp_path):
     evaluate.run(cfg, evaluate.ALL_STAGES)
     res = Path(cfg["paths"]["results_dir"])
     text = (res / "RESULTS.md").read_text()
-    assert "SMOKE TEST" in text and "Revocability" in text and "Robustness" in text
+    assert "Smoke test" in text and "Revocability" in text and "Robustness" in text
     for f in ("roc.png", "revocability_neural.png", "unlinkability_neural.png",
               "irreversibility.png", "robustness_rotation.png", "robustness_partial.png"):
         assert (res / f).exists(), f
