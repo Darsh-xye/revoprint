@@ -342,11 +342,15 @@ def stage_irreversibility(ctx: EvalContext) -> Dict:
                        else att(t))
         cos = reconstruction_cosine(rec.cpu(), e_true).numpy()
         recs[kind] = cos
+        # reference-free: is the reconstruction closest to ITS OWN finger in the gallery?
+        rank1 = (rec.cpu() @ e_true.t()).argmax(1).eq(torch.arange(len(e_true))).float().mean().item()
         m[kind] = {"mean_cosine": float(cos.mean()), "std_cosine": float(cos.std()),
+                   "rank1_identification": rank1,
                    # would the reconstructed embedding be ACCEPTED by the raw system?
                    "attack_success_rate": float((cos >= thr).mean())}
         print(f"[eval] attacker {kind}: mean cos {cos.mean():+.3f} success {m[kind]['attack_success_rate']:.3f}")
     m["raw_threshold"] = thr
+    m["rank1_chance"] = 1.0 / len(e_true)
     raw = ctx.metrics("raw")
     m["reference_impostor_cosine"] = raw["raw"]["impostor_mean"] if raw else None
     plots.plot_distributions({"neural (no key)": recs["neural"], "neural (stolen key)": recs["neural_key"],
@@ -467,13 +471,20 @@ def stage_report(ctx: EvalContext) -> str:
               "A NEW attacker network is trained from scratch on templates of training identities and "
               "then tries to reconstruct the CNN embedding of unseen test fingers from their templates. "
               "'Success' = the reconstruction would be accepted by the unprotected system "
-              f"(cosine >= raw EER threshold {irr['raw_threshold']:.3f}).", "",
-              "| Attacker | mean cosine | attack success rate |", "|---|---|---|"]
+              f"(cosine >= raw EER threshold {irr['raw_threshold']:.3f}). 'Rank-1' = the reconstruction is "
+              "closer to its own finger than to every other enrolled finger "
+              f"(chance level {_pct(irr.get('rank1_chance'))}).", "",
+              "| Attacker | mean cosine | attack success rate | rank-1 identification |", "|---|---|---|---|"]
         for k, label in (("neural", "Neural template, key unknown"),
                          ("neural_key", "Neural template + stolen key (worst case)"),
                          ("biohash", "BioHash bits, key unknown")):
             if k in irr:
-                L.append(f"| {label} | {_f(irr[k]['mean_cosine'])} | {_pct(irr[k]['attack_success_rate'])} |")
+                L.append(f"| {label} | {_f(irr[k]['mean_cosine'])} | {_pct(irr[k]['attack_success_rate'])} | "
+                         f"{_pct(irr[k].get('rank1_identification'))} |")
+        if irr.get("reference_impostor_cosine") is not None:
+            L += ["", f"Reference: the cosine between two *different* real fingers is "
+                      f"{irr['reference_impostor_cosine']:+.3f} on average - a reconstruction near this "
+                      "value carries no more information than a random other finger."]
         L += ["", "![irreversibility](irreversibility.png)", ""]
 
     rob = ctx.metrics("robustness")
