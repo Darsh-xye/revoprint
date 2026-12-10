@@ -418,16 +418,16 @@ def stage_report(ctx: EvalContext) -> str:
 
     L: List[str] = ["# RevoPrint results", ""]
     if ctx.cfg.get("smoke_test"):
-        L += ["> **SMOKE TEST on synthetic data - these numbers are meaningless.** "
-              "They only prove that the pipeline runs end to end.", ""]
-    L += ["Test set: identities (fingers) of subjects never seen in training. "
-          "Enrollment = the Real image of each finger; probes = all its altered images.", ""]
+        L += ["> Smoke test on synthetic data. These numbers don't mean anything, "
+              "they only show the pipeline runs.", ""]
+    L += ["Test fingers come from people not seen in training. Each finger is enrolled with its "
+          "real scan and probed with its altered scans.", ""]
 
     ver = {**(ctx.metrics("raw") or {}), **(ctx.metrics("biohash") or {}), **(ctx.metrics("neural") or {})}
     rows = [("Raw CNN embedding (unprotected)", "raw"),
             ("BioHashing - stolen token (impostor uses victim's key)", "biohash_stolen"),
             ("BioHashing - own token (impostor uses own key)", "biohash_own"),
-            ("**Neural protection - stolen key** (main result)", "neural_stolen"),
+            ("Neural protection - stolen key (main result)", "neural_stolen"),
             ("Neural protection - own key", "neural_own")]
     L += ["## 1. Verification accuracy", "",
           "| Scheme | EER | TAR @ FAR=1% | TAR @ FAR=0.1% |", "|---|---|---|---|"]
@@ -440,8 +440,8 @@ def stage_report(ctx: EvalContext) -> str:
     rev = ctx.metrics("revocability")
     if rev:
         L += ["## 2. Revocability", "",
-              "After a breach the user is re-enrolled with a NEW key. Can the leaked OLD template "
-              "still be matched against the new one?", "",
+              "After a breach the user gets a new key and re-enrolls. These are the scores of the "
+              "leaked old template against the new one.", "",
               "| Scheme | genuine mean | old-vs-new mean | impostor mean | old template accepted |",
               "|---|---|---|---|---|"]
         for s in ("neural", "biohash"):
@@ -454,9 +454,9 @@ def stage_report(ctx: EvalContext) -> str:
     unl = ctx.metrics("unlinkability")
     if unl:
         L += ["## 3. Unlinkability", "",
-              "D_sys (Gomez-Barrero et al. 2017): 0 = templates from different keys cannot be linked, "
-              "1 = fully linkable. The 'floor' is D_sys after shuffling the mated/non-mated labels, i.e. "
-              "what the estimator reports for a perfectly unlinkable system with this many samples.", "",
+              "D_sys (Gomez-Barrero et al. 2017) goes from 0 (can't be linked) to 1 (fully linkable). "
+              "The floor is D_sys with shuffled labels, which is roughly what the estimator gives for a "
+              "perfectly unlinkable system with this many samples.", "",
               "| Scheme | D_sys | estimator floor | mated mean | non-mated mean |", "|---|---|---|---|---|"]
         for s in ("neural", "biohash"):
             if s in unl:
@@ -467,24 +467,23 @@ def stage_report(ctx: EvalContext) -> str:
 
     irr = ctx.metrics("irreversibility")
     if irr:
-        L += ["## 4. Irreversibility (fresh attacker)", "",
-              "A NEW attacker network is trained from scratch on templates of training identities and "
-              "then tries to reconstruct the CNN embedding of unseen test fingers from their templates. "
-              "'Success' = the reconstruction would be accepted by the unprotected system "
-              f"(cosine >= raw EER threshold {irr['raw_threshold']:.3f}). 'Rank-1' = the reconstruction is "
-              "closer to its own finger than to every other enrolled finger "
-              f"(chance level {_pct(irr.get('rank1_chance'))}).", "",
+        L += ["## 4. Irreversibility", "",
+              "A new attacker network is trained from scratch on templates of training fingers, then "
+              "tries to rebuild the embeddings of test fingers from their templates. Success means the "
+              "reconstruction would pass the unprotected system "
+              f"(cosine of at least {irr['raw_threshold']:.3f}). Rank-1 means the reconstruction is "
+              "closer to its own finger than to any other enrolled finger "
+              f"(chance is {_pct(irr.get('rank1_chance'))}).", "",
               "| Attacker | mean cosine | attack success rate | rank-1 identification |", "|---|---|---|---|"]
         for k, label in (("neural", "Neural template, key unknown"),
-                         ("neural_key", "Neural template + stolen key (worst case)"),
+                         ("neural_key", "Neural template + stolen key"),
                          ("biohash", "BioHash bits, key unknown")):
             if k in irr:
                 L.append(f"| {label} | {_f(irr[k]['mean_cosine'])} | {_pct(irr[k]['attack_success_rate'])} | "
                          f"{_pct(irr[k].get('rank1_identification'))} |")
         if irr.get("reference_impostor_cosine") is not None:
-            L += ["", f"Reference: the cosine between two *different* real fingers is "
-                      f"{irr['reference_impostor_cosine']:+.3f} on average - a reconstruction near this "
-                      "value carries no more information than a random other finger."]
+            L += ["", f"For reference, two different fingers have an average cosine of "
+                      f"{irr['reference_impostor_cosine']:+.3f}."]
         L += ["", "![irreversibility](irreversibility.png)", ""]
 
     rob = ctx.metrics("robustness")

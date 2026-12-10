@@ -1,0 +1,21 @@
+{
+  "smoke_test": false,
+  "neural": {
+    "genuine_mean": 0.98817378282547,
+    "old_vs_new_mean": 0.00026767098461277783,
+    "impostor_mean": 0.023231694474816322,
+    "threshold": 0.6681533455848694,
+    "old_template_accept_rate": 0.0,
+    "impostor_accept_rate": 0.00019,
+    "genuine_accept_rate": 0.9998986726112068
+  },
+  "biohash": {
+    "genuine_mean": 0.956606924533844,
+    "old_vs_new_mean": 0.49933621287345886,
+    "impostor_mean": 0.5235854983329773,
+    "threshold": 0.78515625,
+    "old_template_accept_rate": 0.0,
+    "impostor_accept_rate": 0.00011,
+    "genuine_accept_rate": 0.9998986726112068
+  }
+}

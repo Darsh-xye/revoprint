@@ -1,91 +1,72 @@
-# Design decisions
+# Design notes
 
-Each entry gives the decision and the reason. "Sanity run" means the CPU experiment on
-synthetic data: 80 subjects × 2 fingers, encoder 6 epochs, protection 15 epochs × 50 steps.
-Its absolute numbers are not meaningful, but the *comparisons* guided the design.
+Why things are the way they are. Several of these came out of small CPU experiments on synthetic data (80 people × 2 fingers). The absolute numbers from those runs mean nothing, but comparing versions against each other was useful.
 
-## Data & protocol
-**D1. Identity = one finger** (subject + hand + finger name); SOCOFing has 600 × 10 = 6,000.
-*Why:* a fingerprint template protects one finger, and different fingers of the same person are different biometrics.
+## Data
 
-**D2. Split by subject: 70% train / 10% val / 20% test** (seeded).
-*Why:* splitting by image would leak identities. Splitting by subject also guarantees that no finger of a test person (not even a sibling finger) is seen in training.
+**One identity = one finger.** Each finger (person + hand + finger name) counts as its own identity, so SOCOFing has 6,000 of them. Two fingers of the same person are different biometrics.
 
-**D3. Verification protocol:** each identity's *Real* image is enrolled, and all of its altered images are probes. Impostor pairs are randomly sub-sampled (200k).
-*Why:* it mirrors enrollment → later verification. *Limitation:* SOCOFing's altered images are synthetic alterations of the **same impression**, so accuracy is optimistic compared with real multi-impression data. The robustness tests (rotation, partial prints) partly compensate. This is noted in the README.
+**Split by person, 70/10/20.** Splitting by image would put scans of the same finger in both train and test. Splitting by person also means no finger of a test person is ever seen in training, not even a sibling finger.
 
-**D4. Images are padded to square (white) and resized to 112×112.** Grayscale goes into ResNet-18 by summing the pretrained RGB `conv1` filters.
-*Why:* SOCOFing is 96×103. 112 px keeps ridge detail at low cost on a T4. Summing the filters equals feeding gray×3, at a third of the cost.
+**Enrollment uses the real scan, probes use the altered ones.** This mirrors "register once, log in later". The catch is that SOCOFing's altered images are generated from the same scan, so accuracy comes out very optimistic. The rotation and partial-print tests are there partly to make up for this.
 
-**D5. Augmentations run batch-wise on the GPU** (`affine_grid` rotation ±20°, translation, rectangular occlusion up to 40%, contrast/brightness, blur, noise). Images are decoded once into a uint8 array cached as `.npy`.
-*Why:* Colab has only 2 vCPUs, so a classic CPU DataLoader with OpenCV augmentation would starve the GPU.
+**112×112 grayscale.** The images are 96×103, padded to square with white and resized. The pretrained RGB weights of the first conv layer are summed into a single channel. That gives the same result as feeding the gray image three times, but is cheaper.
 
-**D6. Synthetic data for smoke tests is written in the exact SOCOFing folder and file-name layout.**
-*Why:* the smoke test then exercises the real parsing and splitting code, not a mock.
+**Augmentation on the GPU.** Rotation (±20°), shifts, cut-out rectangles, contrast, blur and noise are all done on whole batches on the GPU. Colab only gives 2 CPU cores, so doing this in a normal DataLoader would leave the GPU waiting. Decoded images are cached as a uint8 `.npy` file.
+
+**Synthetic test data uses SOCOFing's folder and file naming.** That way the smoke test runs the real loading code instead of a mock.
 
 ## Encoder
-**D7. ResNet-18 + ArcFace (s=32, m=0.3), AdamW (lr 1e-3, head ×10), 1-epoch warm-up + cosine, 40 epochs, batch 256, AMP.** Triplet loss (batch-hard, P×K sampling) is available with `encoder.loss: triplet`.
-*Why:* a margin of 0.3 instead of the usual 0.5 because there are only ~9 samples per class. AdamW is more forgiving than SGD when no tuning runs are possible. A stateless LR schedule (computed from the step) makes resuming trivial. The T4 estimate is ~150 steps/epoch, so 40 epochs fits well inside 1.5 h. The sanity run's val EER fell 30% → 2.8% in 6 epochs.
 
-**D8. `BaseEncoder` interface + registry** (`src/encoders/__init__.py`).
-*Why:* the requirement to add GNN/ViT later. Training, evaluation and the demo use only `build_encoder()` and `forward() → normalised embedding`.
+**ResNet-18 + ArcFace.** Settings: margin 0.3, scale 32, AdamW at 1e-3 (10× for the ArcFace head), one warm-up epoch then cosine decay, 40 epochs, batch 256, mixed precision. The margin is lower than the usual 0.5 because each finger only has about 9 images. Batch-hard triplet loss is available as a fallback (`encoder.loss: triplet`).
+
+**Small encoder interface.** Training, evaluation and the demo only use `build_encoder()` and the embedding output, so a GNN or ViT encoder can be added later in one file.
 
 ## Protection network
-**D9. Key-gated (FiLM) MLP instead of a plain concat MLP.** The input is still `[embedding, key]`, and the key additionally gates each hidden layer through `tanh(key_net(key))`.
-*Why (evidence):* in the sanity run, the plain concat MLP largely ignored the key. Cross-key similarity of the same finger was **0.37** after 15 epochs, so templates stayed linkable. The gated version reached **0.04**. `protection.conditioning: concat` keeps the plain version for comparison.
 
-**D10. A key-seeded orthogonal mixing layer finishes the protector**: `R_k = H·D3·H·D2·H·D1` (Hadamard, sign diagonals derived from the key vector).
-*Why (evidence):* with FiLM alone, a *fresh* attacker trained on templates (key unknown) reached cosine **0.59** with the true embedding (75% "success"), even though the co-trained attacker reported ~0.1. The adversarial game only fooled its own attacker. `R_k` is orthogonal, so it preserves all same-key similarities exactly and costs no accuracy. With an unknown key, its output is spread almost uniformly over the sphere. After adding it, the fresh key-unknown attacker fell to **0.18**, which equals the trivial "predict the average fingerprint" level, and D_sys fell to the estimator floor. The template is 256-d (a power of two) for the fast Hadamard transform.
+This took three versions.
 
-**D11. Threat model for the adversarial game: database thief (key unknown) by default** (`protection.attacker_uses_key: false`).
-*Why (evidence):* I also trained against a **stolen-key** attacker that knows the key and undoes the mixing exactly (Kerckhoffs' principle). Results:
-| training adversary | stolen-key EER | fresh stolen-key attacker cosine |
+1. **Plain MLP on [embedding, key].** It mostly ignored the key. Two templates of the same finger with different keys still had a similarity of about 0.37, so they were linkable.
+2. **Key gates on every hidden layer** (FiLM-style). The key now mattered: cross-key similarity dropped to about 0.04. But an attacker trained from scratch after training could still reconstruct the embedding (cosine 0.59). The adversarial training had only fooled the attacker it was trained alongside.
+3. **Added a key-seeded orthogonal mixing step at the end.** This is three rounds of "flip signs based on the key, then Hadamard transform". Since it's orthogonal, it doesn't change similarities between templates made with the same key, so there's no accuracy cost. Without the key the output is spread almost uniformly. A fresh attacker without the key dropped to chance level. This is the version used. The template size is 256 because the fast Hadamard transform needs a power of two.
+
+**Which attacker to train against.** The default attacker only sees templates, as in a database leak. I also tried training against an attacker that has the key and undoes the mixing step (assuming the algorithm itself is public):
+
+| Trained against | Stolen-key EER | Fresh key-holding attacker (cosine) |
 |---|---|---|
-| key unknown (default) | **4.5–5.0%** (two runs) | 0.88 |
-| stolen key, w_irrev 0.5 | 6.5% | 0.87 |
-| stolen key, w_irrev 2.0 | 11.2% | 0.75 |
+| attacker without key (default) | 4.5–5.0% | 0.88 |
+| attacker with key, irreversibility weight 0.5 | 6.5% | 0.87 |
+| attacker with key, irreversibility weight 2.0 | 11.2% | 0.75 |
 
-Hardening against the stolen-key attacker cost a lot of accuracy and bought little. This is the known limit: if a template must verify a finger under a known key, a key-holding attacker can learn to map it back toward that finger's embedding. So the default protects against the problem's actual scenario, a leaked database. The stolen-key attacker is still **always evaluated** and reported honestly. The flag allows the other trade-off.
+(These are from the synthetic runs.) Defending against a key holder cost a lot of accuracy and barely helped. That makes sense: if a template has to match a finger when the key is known, someone with the key can learn to map it back. So the default targets the database-leak case, and the key-holder attack is always measured and reported. The flag `protection.attacker_uses_key` switches to the other trade-off.
 
-**D12. Protection losses.** Matching (smooth hinge: genuine > 0.6, impostor < 0.2) + geometry preservation (same-key template cosines ≈ embedding cosines) + unlinkability (`cos²` between the same finger under two keys) + irreversibility (`cos²` between the attacker's reconstruction and the truth, ramped in over 5 epochs). Squared cosines also punish *negative* correlation, which an attacker could simply flip.
+**Losses.** Matching uses a smooth hinge (genuine above 0.6, impostor below 0.2), plus geometry preservation, unlinkability and irreversibility. The irreversibility weight ramps up over the first 5 epochs. Unlinkability and irreversibility use squared cosine, so a strongly negative similarity is also penalized; an attacker could otherwise just flip its sign.
 
-**D13. Protection training works on cached embeddings** (clean + 3 augmented views per train image), in fp32 without AMP.
-*Why:* after the encoder is frozen, the game only needs 512-d vectors, which takes minutes instead of hours. The MLPs are tiny, so AMP would save nothing and fp16 hurts the `cos²` terms. The cache invalidates itself if the encoder checkpoint changes.
+**Training on cached embeddings.** Once the encoder is frozen, the protection network only needs embeddings, so they're computed once: the clean image plus 3 augmented views per training image. This stage then takes minutes. It runs in fp32 because the networks are small and fp16 hurt the squared-cosine terms. The cache rebuilds itself if the encoder changes.
 
-**D14. Two fresh random keys per batch, shared by the whole batch.** Matching is therefore learned in the **stolen-key** setting (impostor and genuine use the same key), which is the hardest.
+**Two fresh random keys per batch.** Every sample in the batch uses the same key, so impostors are compared under the same key. Matching is therefore learned in the harder stolen-key setting.
 
-**D15. The protector LR decays to 10% (not 0).**
-*Why:* with a full cosine decay, the attacker caught up at the end of training in the sanity runs.
+**Learning rate decays to 10%, not zero.** With a full decay, the attacker caught up near the end of training.
 
 ## Keys
-**D16. Key = 63-bit random seed (`secrets.randbits`) → seeded Gaussian → unit 128-d vector.** Revocation = a new seed. In the demo, the seed lives on the "user token" and only templates live in the "server database".
+
+A key is a 63-bit seed from `secrets.randbits`. It's expanded by a seeded random generator into a unit 128-d vector. Revoking means drawing a new seed. In the demo the seed lives on the user's "token" and the server database only holds templates.
 
 ## Evaluation
-**D17. Main result = stolen-key scenario** (an impostor's probe is protected with the *claimed* user's key). The "own key" scenario is reported too, but it is optimistic: the EER is ~0 because the keys alone separate users.
 
-**D18. BioHashing baseline:** 256 bits, key-seeded Gaussian projection with orthonormalised rows, threshold 0, Hamming similarity. It is evaluated in the same stolen- and own-token scenarios.
+**The main numbers use the stolen-key setting:** an impostor's probe is protected with the claimed user's key. The "own key" setting (each person uses their own key) is also reported, but it's optimistic because the keys alone separate users.
 
-**D19. Irreversibility = a *fresh* attacker trained from scratch** on train-identity templates and tested on unseen test fingers. "Success" means the reconstruction would pass the *unprotected* system's EER threshold. Three attackers are evaluated: neural without key, neural with stolen key (with exact unmixing), and BioHash bits without key.
+**BioHashing baseline.** 256 bits, key-seeded Gaussian projection with orthonormal rows, threshold at zero, Hamming similarity. It's tested in the same two settings.
 
-**D20. D_sys uses adaptive bins (√n, 10–100) and a reported "estimator floor"** (D_sys after shuffling the mated/non-mated labels).
-*Why:* with few samples, the histogram estimator reports D_sys ≈ 0.14 even for identical distributions. The floor tells the reader what "perfectly unlinkable" looks like at that sample size.
+**Irreversibility is measured with fresh attackers.** A new network is trained from scratch on templates of training fingers, then tested on test fingers. An attack counts as a success if the reconstruction would pass the unprotected system's threshold. Rank-1 checks whether the reconstruction is closer to its own finger than to every other enrolled finger. Rank-1 is there because the reconstruction cosine on its own can look high just because all embeddings share a common direction.
+
+**D_sys with a noise floor.** With few samples, the histogram estimator reports values around 0.1 even for identical distributions. So the number of bins adapts to the sample count, and the report also shows D_sys after shuffling the labels, which is what "perfectly unlinkable" looks like at that sample size.
 
 ## Engineering
-**D21. Checkpoints are written atomically** (`.tmp` + `os.replace`) every epoch. Completion is marked with `done.json`, and re-running is a no-op (`--force` retrains).
-*Why:* Colab can die mid-write to Drive, and a half-written `last.pt` must never replace a good one.
 
-**D22. Results are written straight to Drive** (`revoprint_runs/results`). The notebook skips evaluation stages whose `metrics/<stage>.json` exists, and always regenerates the report.
-
-**D23. Demo checkpoints: encoder stored in fp16 (~22 MB).**
-*Why:* it stays under GitHub's 25 MB web-upload limit, so no command line is needed to upload. `app/requirements.txt` installs CPU-only PyTorch for Streamlit Cloud.
-
-**D24. The demo ships synthetic sample images, not SOCOFing images.**
-*Why:* SOCOFing is for non-commercial research and should not be redistributed in a public repo.
-
-**D25. Kaggle download** uses `kaggle>=1.8.0` with `KAGGLE_API_TOKEN` passed only through the subprocess environment, never printed. If the secret contains legacy `kaggle.json` JSON, it is converted to `KAGGLE_USERNAME`/`KAGGLE_KEY`.
-
-**D26. The notebook is generated** by `scripts/make_notebook.py`, so it is always output-free and reviewable. A pytest test validates it.
-
-**D27. Git:** work was committed on `claude/laughing-planck-hk12cr` and pushed to `main` as well, because the Colab badge and the notebook clone use `main`. You asked for this explicitly.
-
-**D28. Local verification used Python 3.13 + PyTorch 2.15 (CPU).** Colab uses its own Python 3.11/3.12 and preinstalled CUDA PyTorch. The code uses no 3.13-only features.
+- **Checkpoints are saved every epoch** by writing a temp file and renaming it, so a disconnect mid-write never breaks the last good checkpoint. A `done.json` marks a finished stage, and re-running it does nothing unless you pass `--force`.
+- **Results go straight to Google Drive.** The notebook skips evaluation stages that already have their metrics file.
+- **The demo encoder is saved in fp16 (~22 MB)** so it fits under GitHub's 25 MB web upload limit. `app/requirements.txt` installs CPU-only PyTorch for Streamlit Cloud.
+- **The demo ships synthetic sample images.** SOCOFing is for non-commercial research and shouldn't be re-uploaded publicly.
+- **The Kaggle token is only read from the environment** (Colab secret) and passed to the Kaggle CLI subprocess. It's never printed or written to disk. An old-style `kaggle.json` pasted into the secret also works.
+- **The notebook is generated** by `scripts/make_notebook.py`, so it never has saved outputs, and a test checks that it's valid.

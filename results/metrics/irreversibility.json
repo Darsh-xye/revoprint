@@ -1,0 +1,24 @@
+{
+  "smoke_test": false,
+  "neural": {
+    "mean_cosine": 0.2135370373725891,
+    "std_cosine": 0.1485917568206787,
+    "rank1_identification": 0.0008333333535119891,
+    "attack_success_rate": 0.0
+  },
+  "neural_key": {
+    "mean_cosine": 0.9889793992042542,
+    "std_cosine": 0.0027974657714366913,
+    "rank1_identification": 0.9991666674613953,
+    "attack_success_rate": 1.0
+  },
+  "biohash": {
+    "mean_cosine": 0.21859143674373627,
+    "std_cosine": 0.14767828583717346,
+    "rank1_identification": 0.0008333333535119891,
+    "attack_success_rate": 0.0
+  },
+  "raw_threshold": 0.7655758935822573,
+  "rank1_chance": 0.0008333333333333334,
+  "reference_impostor_cosine": 0.07297954315370728
+}

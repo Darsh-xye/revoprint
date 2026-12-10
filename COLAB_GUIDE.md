@@ -1,97 +1,70 @@
-# Colab guide (beginner-friendly)
+# Training on Colab
 
-This guide walks you through training RevoPrint for free on Google Colab's T4 GPU.
-You need a **Google account** and a free **Kaggle account**. Expect about 1–1.5 hours, most of it
-waiting.
+You need a Google account and a free Kaggle account. The whole run takes about an hour, mostly waiting.
 
----
+## 1. Get a Kaggle API token
 
-## Step 1: Get your Kaggle API token (one time)
-1. Go to <https://www.kaggle.com> and sign in (or create a free account).
-2. Click your **profile picture** (top right) → **Settings**.
-3. Scroll to the **API** section and click **Generate New Token** (it may say *Create New Token*).
-4. Kaggle shows a long token string. **Copy it** and keep the tab open for a moment.
-   - If Kaggle instead downloads a file called `kaggle.json`, open it with a text editor and copy
-     its *entire* contents (starts with `{"username":`). That works too.
-5. Treat this token like a password. Never paste it into a notebook cell, a GitHub file or a chat.
+1. Sign in at [kaggle.com](https://www.kaggle.com).
+2. Profile picture (top right) → Settings → API → Generate New Token.
+3. Copy the token. If you get a `kaggle.json` file instead, open it and copy the whole contents. That works too.
 
-## Step 2: Open the notebook
-Click this link (or the **Open in Colab** badge in the README):
-<https://colab.research.google.com/github/Darsh-xye/revoprint/blob/main/notebooks/train_colab.ipynb>
+Treat it like a password. Don't paste it into the notebook or commit it anywhere.
 
-Optional but recommended: **File → Save a copy in Drive**, so your settings stick.
+## 2. Open the notebook
 
-## Step 3: Select the T4 GPU
-1. Menu **Runtime → Change runtime type**.
-2. Under **Hardware accelerator**, choose **T4 GPU**.
-3. Click **Save**.
+[Open train_colab.ipynb in Colab](https://colab.research.google.com/github/Darsh-xye/revoprint/blob/main/notebooks/train_colab.ipynb), then File → Save a copy in Drive and work in that copy.
 
-## Step 4: Add the Kaggle token as a Colab Secret
-1. In the left sidebar, click the **key icon 🔑 (Secrets)**.
-2. Click **+ Add new secret**.
-3. **Name:** `KAGGLE_API_TOKEN` (exactly like this, all capitals).
-4. **Value:** paste the token from Step 1.
-5. Switch **Notebook access** **ON** (the toggle next to the secret).
+## 3. Pick the GPU
 
-The notebook reads the token from there and never prints it.
+Runtime → Change runtime type → T4 GPU → Save.
 
-## Step 5: Run everything
-1. Menu **Runtime → Run all**.
-2. A pop-up asks to connect to Google Drive. Click **Connect to Google Drive**, choose your
-   account and click **Allow**. This is where checkpoints and results are saved.
-3. Wait. You can watch the progress printed under each cell. Rough timings:
-   - Steps 1–5 (setup + dataset download): ~5 min
-   - Step 6 (encoder training): ~20–40 min
-   - Steps 7–10 (protection training + evaluation): ~15–25 min
-   - Step 11 (export + zip): ~1 min
+## 4. Add the token as a secret
 
-When a cell fails it shows a red error with a plain-English explanation and the run stops.
-Common fixes:
+1. Click the key icon in the left sidebar (Secrets).
+2. Add new secret. Name: `KAGGLE_API_TOKEN`. Value: your token.
+3. Turn on Notebook access.
 
-| Message | Fix |
+## 5. Run it
+
+Runtime → Run all. When it asks for Google Drive access, allow it; checkpoints and results are saved there.
+
+Roughly:
+- setup and dataset download: ~5 min
+- encoder training: ~20–40 min
+- protection training and evaluation: ~15–25 min
+
+If a cell fails, the error says what to do. The common ones:
+
+| Error | Fix |
 |---|---|
-| `NO GPU FOUND` | Do Step 3, then **Runtime → Run all** again |
-| `Could not read the Colab secret KAGGLE_API_TOKEN` | Do Step 4; make sure *Notebook access* is ON |
-| `Kaggle download failed ... 401/403` | Your token expired: generate a new one (Step 1) and update the secret |
-| `Kaggle download failed ... 404` | The dataset moved: search "SOCOFing" on kaggle.com and tell the maintainer |
+| `NO GPU FOUND` | Redo step 3, then Run all again |
+| `Could not read the Colab secret` | Redo step 4 and check that Notebook access is on |
+| Kaggle 401 / 403 | The token expired: make a new one and update the secret |
 
-## Step 6: If Colab disconnects (it will, sometimes)
-Free Colab disconnects after a while, or when the browser tab sleeps. **Nothing is lost.**
-1. Reconnect (click **Reconnect**, or reopen the notebook link).
-2. Check that the runtime is still **T4 GPU** (Step 3).
-3. **Runtime → Run all** again.
+## 6. If Colab disconnects
 
-Every training script saves a checkpoint to Google Drive **after every epoch** and continues from
-there. Finished steps are skipped automatically (you'll see messages like `already trained;
-skipping` or `Already done`). The dataset is re-downloaded in a couple of minutes, because
-`/content` is wiped on disconnect.
+Reconnect, check the runtime is still T4, and Run all again. Training resumes from the last saved epoch, and finished steps are skipped. The dataset re-downloads in a couple of minutes, because Colab's local disk is wiped.
 
-Tip: keep the browser tab visible and your computer awake while it runs.
+Keeping the tab open and your laptop awake helps.
 
-## Step 7: Where are the results?
-In Google Drive: **My Drive → `revoprint_runs`**
+## 7. Where things end up
+
+In Google Drive under `My Drive/revoprint_runs/`:
 
 | Path | What |
 |---|---|
-| `results/RESULTS.md` | all result tables (also shown at the end of the notebook) |
-| `results/*.png` | ROC, revocability, unlinkability, irreversibility, robustness plots |
-| `demo_checkpoints/` | the 3 small files the Streamlit demo needs |
-| `revoprint_results.zip` | **results + demo checkpoints in one file (upload this to GitHub)** |
-| `encoder/`, `protection/` | full training checkpoints (large; keep them on Drive) |
+| `results/RESULTS.md` | result tables |
+| `results/*.png` | plots |
+| `demo_checkpoints/` | the 3 files the demo needs |
+| `revoprint_results.zip` | results + demo files in one zip |
+| `encoder/`, `protection/` | full checkpoints (~500 MB, can be deleted afterwards) |
 
-## Step 8: Upload the results back to GitHub (no command line needed)
-1. In Google Drive, right-click **`revoprint_results.zip`** → **Download**, then unzip it on your
-   computer. You get a `results/` folder and a `checkpoints/demo/` folder.
-2. Open <https://github.com/Darsh-xye/revoprint> and make sure the branch selector says **main**.
-3. Click into the **`results`** folder → **Add file → Upload files**.
-4. Drag in **everything inside** your unzipped `results/` folder (`RESULTS.md`, the `.png` files
-   and the `metrics` folder).
-5. Scroll down, write a message like `Add Colab training results`, keep
-   **Commit directly to the main branch** selected, and click **Commit changes**.
-6. Go back to the repo, open **`checkpoints/demo`** → **Add file → Upload files**, drag in
-   `encoder_fp16.pt`, `protector.pt` and `meta.json`, then **Commit changes**.
-   (Each file is under GitHub's 25 MB web-upload limit.)
-7. Optional: edit `README.md` on github.com (pencil icon) and copy the main numbers from
-   `results/RESULTS.md` into the **Results** table.
+Total Drive usage is about 600 MB.
 
-Next, deploy the demo: see **[DEPLOY.md](DEPLOY.md)**.
+## 8. Upload to GitHub
+
+1. Download `revoprint_results.zip` from Drive and unzip it.
+2. On GitHub, open the `results` folder → Add file → Upload files. Drag in the contents of the unzipped `results` folder and commit to `main`.
+3. Open `checkpoints/demo` → Add file → Upload files. Add `encoder_fp16.pt`, `protector.pt` and `meta.json`, then commit.
+
+Then see [DEPLOY.md](DEPLOY.md) to put the demo online.

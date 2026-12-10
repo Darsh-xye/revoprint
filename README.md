@@ -1,122 +1,158 @@
-# RevoPrint — Revocable Fingerprint Authentication with Adversarial Template Protection
+# RevoPrint
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Darsh-xye/revoprint/blob/main/notebooks/train_colab.ipynb)
+[![tests](https://github.com/Darsh-xye/revoprint/actions/workflows/tests.yml/badge.svg)](https://github.com/Darsh-xye/revoprint/actions/workflows/tests.yml)
 
-> If a password leaks, you reset it. If a fingerprint database leaks, **you can't reset your finger.**
+Revocable fingerprint templates using a CNN encoder and a key-based protection network trained against an inversion attacker.
 
-RevoPrint never stores raw fingerprint features. It stores a **protected template** computed
-from the deep fingerprint embedding *and a secret key*. The goals are:
+## Why
 
-| Property | Meaning | How it is tested here |
-|---|---|---|
-| **Accurate** | genuine matches still match | EER / ROC on unseen people |
-| **Revocable** | new key → new template; a leaked old template becomes useless | old-template-vs-new-key score distribution |
-| **Unlinkable** | templates of one finger made with different keys can't be linked | D_sys (Gomez-Barrero et al. 2017) |
-| **Non-invertible** | the template can't be turned back into the embedding | a *fresh* attacker network trained from scratch |
+If a password database leaks, everyone resets their password. If a fingerprint database leaks, there is nothing to reset. You still have the same fingers.
 
-## Architecture
+So the idea is simple: don't store the fingerprint (or its feature vector) at all. Store a protected template that depends on the fingerprint **and** a secret key. If the database leaks, give the user a new key, have them scan once more, and the leaked templates stop working.
+
+A good template should be:
+
+- **accurate**: the real finger still matches
+- **revocable**: a new key gives a new template, and the old one is useless
+- **unlinkable**: two templates of the same finger made with different keys can't be connected
+- **non-invertible**: you can't get the fingerprint features back from the template
+
+## How it works
 
 ```mermaid
 flowchart LR
-    A[Fingerprint image] --> B[ResNet-18<br/>ImageNet-pretrained<br/>ArcFace-trained]
-    B --> C[512-d L2-normalised<br/>embedding]
-    K[Secret key seed<br/>on the user's token] --> KV[128-d key vector]
-    C --> P[Protection network<br/>MLP on embedding + key<br/>with key-gated layers]
+    A[Fingerprint image] --> B[ResNet-18 encoder]
+    B --> C[512-d embedding]
+    K[Secret key seed] --> KV[128-d key vector]
+    C --> P[Protection network]
     KV --> P
-    P --> M[Key-seeded orthogonal mixing<br/>H·D3·H·D2·H·D1]
-    KV --> M
-    M --> T[(Protected template<br/>stored in the database)]
-    T -. adversarial training .-> X[Attacker MLP<br/>template → embedding]
-    X -. tries to reconstruct .-> C
-    C --> BH[BioHashing baseline<br/>key-seeded projection + sign]
+    P --> T[(Stored template)]
+    T -. training only .-> X[Attacker network]
+    X -. tries to rebuild .-> C
 ```
 
-* **Encoder** (`src/encoders/`): ResNet-18 behind a `BaseEncoder` interface plus a registry,
-  so a GNN on minutiae graphs or a ViT can be added without touching anything else.
-  Trained with ArcFace (batch-hard triplet loss is a config switch).
-* **Protection network** (`src/protection/neural_protector.py`): an MLP over `[embedding, key]`
-  whose hidden layers are gated by the key (FiLM-style). It ends in a key-seeded orthogonal
-  mixing layer. Under one key, similarities are preserved. With an unknown key, the template
-  looks random.
-* **Attacker** (`src/protection/attacker.py`): an MLP that reconstructs the embedding from a template.
-  The protector and the attacker play a min-max game (`src/train_protection.py`). The losses
-  cover matching, geometry preservation, unlinkability/revocability and irreversibility.
-* **Baseline**: BioHashing (`src/protection/biohash.py`).
+There are two stages.
 
-Why the design looks like this, including the experiments that led to it, is in [DECISIONS.md](DECISIONS.md).
+**1. Encoder.** A ResNet-18 (pretrained on ImageNet) turns a fingerprint image into a 512-number embedding. It's trained with ArcFace on the SOCOFing training fingers, so scans of the same finger end up close together and different fingers end up far apart. The classification head is thrown away after training. Only the embedding part is kept.
 
-## Run it
+**2. Protection network.** This takes the embedding plus a key and outputs a 256-number template. The key comes from a random 63-bit seed, which is expanded into a 128-d vector. The key enters the network in three places:
 
-### Full training: Google Colab (free T4 GPU)
-Click the **Open in Colab** badge above and follow **[COLAB_GUIDE.md](COLAB_GUIDE.md)**.
-It is written for beginners. The notebook downloads SOCOFing from Kaggle (with your own token
-stored as a Colab Secret), trains, evaluates, and saves everything to Google Drive. If Colab
-disconnects, it resumes automatically. A full run takes about 1–1.5 hours.
+- concatenated with the embedding at the input
+- as per-layer gates that scale the hidden units (FiLM-style)
+- in a final key-seeded orthogonal mixing step (Hadamard transform with key-dependent sign flips)
 
-### Quick CPU check (any computer, about 1 minute, synthetic data)
+The last step matters most. It doesn't change similarities between templates made with the same key, so matching accuracy is kept. Without the key, though, the output is basically noise.
+
+The protection network is trained against an attacker network that tries to rebuild the embedding from the template. Each step the attacker gets better, then the protector is updated with four losses:
+
+| Loss | What it pushes for |
+|---|---|
+| matching | same finger + same key → similar, different fingers → not |
+| geometry | keep the same similarity structure as the raw embeddings |
+| unlinkability | same finger, two different keys → unrelated templates |
+| irreversibility | the attacker's reconstruction should be useless |
+
+BioHashing (random projection + sign, seeded by the key) is included as a baseline.
+
+The reasoning behind the design choices, including the versions that didn't work, is in [DECISIONS.md](DECISIONS.md).
+
+## Results
+
+Trained on Colab (T4). Evaluated on 1,200 fingers from people that were never seen during training: 9,869 genuine comparisons and 200,000 impostor comparisons. Each finger is enrolled with its real scan, and its altered versions are used as probes.
+
+All protected numbers use the stolen-key setting: an impostor is tested with the victim's key. That's the harder case.
+
+| | Raw CNN (no protection) | BioHashing | RevoPrint |
+|---|---|---|---|
+| EER | 0.01% | 0.01% | 0.01% |
+| Old template accepted after re-keying | – | 0% | 0% |
+| Linkability, D_sys (0 = unlinkable) | – | 0.020 | 0.026 |
+| Attacker without key, rank-1 match | – | 0.08% | 0.08% |
+| EER, 30° rotated probes | 0.10% | 0.24% | 0.07% |
+| EER, 30% of print missing | 0.28% | 0.69% | 0.33% |
+| EER, 50% of print missing | 0.68% | 1.35% | 0.52% |
+
+Some notes on reading this:
+
+- **Accuracy.** The protection costs nothing in accuracy. The EER is the same as the unprotected embeddings.
+- **Revocation.** After a key change, old and new templates of the same finger score around 0.00, the same as two different people. Not one old template was accepted.
+- **Unlinkability.** Both protected schemes sit at the estimator's noise floor (~0.017).
+- **Inversion without the key.** An attacker network trained from scratch only matches the right finger 0.08% of the time, which is exactly chance (1 in 1,200).
+- **Damaged prints.** The difference shows up on rotated and partial prints. Here RevoPrint has roughly half the error of BioHashing.
+
+Full tables are in [results/RESULTS.md](results/RESULTS.md).
+
+| ROC | Revocation |
+|---|---|
+| ![ROC](results/roc.png) | ![revocation](results/revocability_neural.png) |
+| **Partial prints** | **Rotated prints** |
+| ![partial](results/robustness_partial.png) | ![rotation](results/robustness_rotation.png) |
+
+### Limitations
+
+- **SOCOFing is easy.** The altered images are synthetic edits of the same scan as the enrolled image, which is why every method gets ~0.01% EER. Real repeated scans of a finger would give higher error rates. A dataset like FVC2004 would be a fairer test.
+- **A stolen key breaks it.** If an attacker gets the database and a user's key, they can rebuild that user's embedding (99.9% rank-1 in the test). This is the usual weakness of key-based schemes. Keys have to be stored apart from the templates (on the user's card or phone, or in a separate key vault), and a stolen key should be revoked. I also tried training directly against a key-holding attacker. It cost a lot of accuracy for little gain (see DECISIONS.md).
+
+## Running it
+
+### Training (Google Colab, free T4)
+
+Open the notebook with the badge at the top and follow [COLAB_GUIDE.md](COLAB_GUIDE.md). You'll need a Kaggle API token saved as a Colab secret called `KAGGLE_API_TOKEN`. The whole run takes about an hour. Everything is saved to Google Drive each epoch, so if Colab disconnects you can just run all cells again and it picks up where it left off.
+
+### Quick check on CPU
+
+This uses tiny synthetic fingerprint-like images and takes about a minute. It only checks that the pipeline runs; the numbers are not meaningful.
+
 ```bash
 pip install -r requirements.txt
 ```
 ```bash
-python -m src.train_encoder --smoke-test && python -m src.train_protection --smoke-test && python -m src.evaluate --smoke-test
+python -m src.train_encoder --smoke-test
+python -m src.train_protection --smoke-test
+python -m src.evaluate --smoke-test
 ```
 ```bash
 python -m pytest -q
 ```
 
-### Demo app
+### Demo
+
 ```bash
 streamlit run app/streamlit_app.py
 ```
-Enroll → Verify → Simulate breach → Revoke → Re-enroll → Verify. It runs on CPU from
-`checkpoints/demo/` (created by the notebook). Free deployment: **[DEPLOY.md](DEPLOY.md)**.
 
-## Results
-
-> **To be filled after Colab training.** The notebook writes `results/RESULTS.md` and the plots.
-> Copy the main table here.
-
-| Scheme | EER | TAR @ FAR=0.1% | Old template accepted after revocation | D_sys | Fresh-attacker cosine |
-|---|---|---|---|---|---|
-| Raw CNN (unprotected) | _tbd_ | _tbd_ | n/a | n/a | n/a |
-| BioHashing (stolen token) | _tbd_ | _tbd_ | _tbd_ | _tbd_ | _tbd_ |
-| **Neural protection (stolen key)** | _tbd_ | _tbd_ | _tbd_ | _tbd_ | _tbd_ |
-
-Evaluation protocol: identities are fingers. The test set holds 20% of the **subjects**, never
-seen in training. Enrollment uses the *Real* image; probes are the altered images. The main
-result uses the **stolen-key** scenario, where impostors use the victim's key: the hardest and
-most honest setting. Robustness covers rotations of 0–30° and partial prints with 30–50% missing.
-
-### Known limitation, stated honestly
-If an attacker steals **both** the template database **and** a user's key, and knows the
-(public) algorithm, they can largely reconstruct the embedding. Sanity runs on synthetic data
-showed this, and it is the well-known "stolen-token" weakness of key-based template protection.
-The remedy is revocation: issue a new key. See DECISIONS.md D10.
+The demo walks through enroll → verify → simulate a breach → revoke → re-enroll → verify. It runs on CPU and needs the exported model files in `checkpoints/demo/`. Deploying it for free on Streamlit Cloud is covered in [DEPLOY.md](DEPLOY.md).
 
 ## Project layout
+
 ```
-src/datasets.py           SOCOFing parsing, subject-level split, GPU augmentations
-src/encoders/             BaseEncoder interface + ResNet-18 (registry for GNN/ViT later)
-src/losses.py             ArcFace, triplet, protection & adversarial losses
-src/protection/           neural protector, attacker, BioHashing, keys
-src/train_encoder.py      stage 1 (checkpoint every epoch + auto-resume)
-src/train_protection.py   stage 2 (adversarial min-max, checkpoint + resume)
-src/evaluate.py           EER/ROC, revocability, unlinkability, irreversibility, robustness, RESULTS.md
-src/export_demo.py        small CPU checkpoints for the app
-app/                      Streamlit demo (+ testable demo_core.py)
-notebooks/train_colab.ipynb   generated by scripts/make_notebook.py
-tests/                    pytest (unit tests + end-to-end smoke pipeline)
-config.yaml               all hyperparameters (and the smoke-test overrides)
+src/
+  datasets.py            SOCOFing loading, split by person, GPU augmentations
+  encoders/              encoder interface + ResNet-18
+  protection/            protection network, attacker, BioHashing, keys
+  losses.py              ArcFace, triplet, protection losses
+  train_encoder.py       stage 1
+  train_protection.py    stage 2
+  evaluate.py            all metrics, plots, RESULTS.md
+  export_demo.py         small CPU checkpoints for the demo
+app/                     Streamlit demo
+notebooks/               Colab notebook (generated by scripts/make_notebook.py)
+tests/                   pytest
+config.yaml              all hyperparameters
 ```
 
-## Future work
-* **GNN on minutiae graphs**: extract minutiae (position, angle, type), build a graph, and
-  encode it with a graph neural network. Plug it in through `BaseEncoder`.
-* **ViT encoder**: a Vision Transformer backbone, which may handle partial prints better.
-* Stronger stolen-key irreversibility, for example by quantising or fuzzy-committing the template.
-* Cross-sensor evaluation on FVC / NIST datasets with *real* multiple impressions per finger
-  (SOCOFing's altered images are synthetic alterations of a single impression).
+## What I'd try next
 
-## Data & ethics
-SOCOFing (Shehu et al., 2018) is downloaded by you from Kaggle under its own terms. It is **never**
-committed to this repository. The demo ships only synthetic, fingerprint-like sample images.
+- A graph neural network on minutiae points instead of a CNN on pixels. The encoder sits behind a small interface (`src/encoders/base.py`), so it can be swapped without touching the rest.
+- A ViT encoder, which might handle partial prints better.
+- Evaluation on a dataset with real repeated scans (FVC2004).
+- Making the template harder to invert even when the key is known, for example by quantizing it.
+
+## Dataset
+
+[SOCOFing](https://www.kaggle.com/datasets/ruizgara/socofing) (Shehu et al., 2018): 6,000 fingerprints from 600 people, plus altered versions. You download it yourself from Kaggle; it isn't included here. The demo's sample images are synthetic.
+
+## License
+
+MIT
