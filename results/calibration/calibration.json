@@ -1,0 +1,172 @@
+{
+  "folds": 5,
+  "conditions": {
+    "clean": {
+      "raw": {
+        "label": "Raw CNN",
+        "prior": 0.04702457247139882,
+        "cllr_min": 0.00023260883835497282,
+        "methods": {
+          "Naive": {
+            "brier": 0.2801253874186286,
+            "log_loss": 0.7478735477993925,
+            "ece": 0.5115179704604598,
+            "cllr": 2.311114093948249
+          },
+          "Platt": {
+            "brier": 5.1811257890947606e-05,
+            "log_loss": 0.0002836842359320731,
+            "ece": 0.00019068615841568145,
+            "cllr": 0.001181190391436419
+          },
+          "Isotonic": {
+            "brier": 1.7395171736350813e-05,
+            "log_loss": 0.0001699483601672502,
+            "ece": 1.1694631201194548e-05,
+            "cllr": 0.0010379850553544057
+          }
+        }
+      },
+      "biohash_stolen": {
+        "label": "BioHashing",
+        "prior": 0.04702457247139882,
+        "cllr_min": 0.0005355811632651269,
+        "methods": {
+          "Naive": {
+            "brier": 0.5538679225922312,
+            "log_loss": 1.3755434312129629,
+            "ece": 0.7268910540074999,
+            "cllr": 3.026021453674612
+          },
+          "Platt": {
+            "brier": 5.38256409499854e-05,
+            "log_loss": 0.0004126161313709208,
+            "ece": 0.00026941838831327357,
+            "cllr": 0.002058353672590632
+          },
+          "Isotonic": {
+            "brier": 5.466311296984239e-05,
+            "log_loss": 0.00032045398158660497,
+            "ece": 5.128705159254996e-05,
+            "cllr": 0.001542720982153161
+          }
+        }
+      },
+      "neural_stolen": {
+        "label": "RevoPrint",
+        "prior": 0.04702457247139882,
+        "cllr_min": 0.00019417660172458404,
+        "methods": {
+          "Naive": {
+            "brier": 0.252980078318643,
+            "log_loss": 0.691482321017191,
+            "ece": 0.4878157215831602,
+            "cllr": 2.2395838861406467
+          },
+          "Platt": {
+            "brier": 4.767900737139008e-05,
+            "log_loss": 0.00033042738966754275,
+            "ece": 0.00024695960736299463,
+            "cllr": 0.001255351980067619
+          },
+          "Isotonic": {
+            "brier": 1.5600325549569754e-05,
+            "log_loss": 0.00015677028787510952,
+            "ece": 8.165046867654227e-06,
+            "cllr": 0.0009516468276539302
+          }
+        }
+      }
+    }
+  },
+  "deploy_prior": 0.999,
+  "lr_table": [
+    {
+      "score": 0.2,
+      "log10_lr": -4.296966489914393,
+      "posterior_deploy": 0.04799944332343522,
+      "posterior_even": 5.0467476769497285e-05
+    },
+    {
+      "score": 0.3,
+      "log10_lr": -3.2565859524135163,
+      "posterior_deploy": 0.3562193225423188,
+      "posterior_even": 0.0005535713026733154
+    },
+    {
+      "score": 0.4,
+      "log10_lr": -2.21620541491264,
+      "posterior_deploy": 0.8586051991253252,
+      "posterior_even": 0.006041749683468896
+    },
+    {
+      "score": 0.5,
+      "log10_lr": -1.1758248774117628,
+      "posterior_deploy": 0.9852160371764195,
+      "posterior_even": 0.06253594908336717
+    },
+    {
+      "score": 0.6,
+      "log10_lr": -0.135444339910886,
+      "posterior_deploy": 0.9986345197408439,
+      "posterior_even": 0.42265784199644274
+    },
+    {
+      "score": 0.7,
+      "log10_lr": 0.904936197589991,
+      "posterior_deploy": 0.9998754211817317,
+      "posterior_even": 0.8893080527822168
+    },
+    {
+      "score": 0.8,
+      "log10_lr": 1.945316735090867,
+      "posterior_deploy": 0.999988646942274,
+      "posterior_even": 0.9887853611332185
+    },
+    {
+      "score": 0.9,
+      "log10_lr": 2.9856972725917448,
+      "posterior_deploy": 0.9999989654850053,
+      "posterior_even": 0.9989675854325447
+    }
+  ],
+  "bayes_threshold": 0.5842,
+  "empirical_threshold": 0.6680176258087158,
+  "empirical_cost": 190.0,
+  "cost_ratio": 500.0,
+  "threshold_cv": {
+    "cost-curve search": {
+      "threshold_mean": 0.695943295955658,
+      "threshold_sd": 0.05585134029388428,
+      "false_accepts": 30,
+      "false_rejects": 1,
+      "far": 0.00015,
+      "frr": 0.0001013273887931908,
+      "false_accepts_per_day": 0.15,
+      "false_rejects_per_day": 101.22606140439761,
+      "cost_per_day": 352.45212280879525
+    },
+    "Platt + Bayes rule": {
+      "threshold_mean": 0.5809600000000001,
+      "threshold_sd": 0.009621559125214604,
+      "false_accepts": 177,
+      "false_rejects": 0,
+      "far": 0.000885,
+      "frr": 0.0,
+      "false_accepts_per_day": 0.885,
+      "false_rejects_per_day": 0.0,
+      "cost_per_day": 885.0
+    },
+    "isotonic + Bayes rule": {
+      "threshold_mean": 0.6949600000000002,
+      "threshold_sd": 0.05411999999999999,
+      "false_accepts": 30,
+      "false_rejects": 1,
+      "far": 0.00015,
+      "frr": 0.0001013273887931908,
+      "false_accepts_per_day": 0.15,
+      "false_rejects_per_day": 101.22606140439761,
+      "cost_per_day": 352.45212280879525
+    }
+  }
+}

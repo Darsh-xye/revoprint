@@ -115,6 +115,27 @@ ablation:
     film_mix_no_adversary: {w_irrev: 0.0}                    # full model, no attacker in training
     full:        {}                                          # the main model, same short schedule
 
+calibration:
+  folds: 5                      # cross-validation folds, split by person
+
+simulation:                     # simulated login traffic for the A/B test (src/login_sim.py)
+  users: 10000
+  days: 28
+  sessions_per_day: 1.5         # average logins per user per day
+  impostor_share: 0.002         # share of sessions that are impostors
+  worn_sensor_share: 0.2        # users whose sensor gives half-missing prints
+  max_attempts: 3               # retries before a lockout
+  experiment_start_day: 15
+  control: "FAR <= 0.0001"      # current threshold (an operating point from src/cost.py)
+  treatment: "minimum cost"     # candidate threshold
+  seed: 7
+
+ab_test:
+  alpha: 0.05
+  power: 0.8
+  relative_effects: [0.05, 0.1, 0.2]   # effect sizes for the power table
+  aa_simulations: 1000
+
 # ----------------------------------------------------------------------------
 # --smoke-test: tiny synthetic run that finishes in about a minute on a CPU.
 # ----------------------------------------------------------------------------
@@ -147,6 +168,9 @@ smoke_test:
   biohash: {n_bits: 64}
   analysis: {n_boot: 50}
   ablation: {epochs: 1, attacker_epochs: 1}
+  calibration: {folds: 3}
+  simulation: {users: 300, days: 10, experiment_start_day: 6}
+  ab_test: {aa_simulations: 50}
   evaluation:
     batch_size: 64
     max_impostors: 2000

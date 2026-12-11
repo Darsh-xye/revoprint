@@ -317,7 +317,73 @@ md("""
 """)
 
 md("""
-## 7. The security side
+## 7. Would it hold up in production?
+
+Three checks a deployment would need: is it fair across groups, can its scores be read as probabilities, and how would you safely roll out a threshold change? (Full reports: `results/FAIRNESS.md`, `results/CALIBRATION.md`, `results/AB_TEST.md`.)
+
+### Fairness
+
+Each group is measured at the one threshold everyone shares. The bootstrap resamples *people*, and p-values are Holm-adjusted because there are many tests.
+""")
+
+code("""
+fair = json.load(open("results/fairness/fairness.json"))["conditions"]["clean"]
+tests = pd.DataFrame(fair["tests"])
+tests["metric"] = tests["metric"].map({"frr": "FRR", "dprime": "d′"})
+tests.set_index(["comparison", "metric"])[["difference", "low", "high", "p_value", "p_holm"]]
+""")
+
+md("""
+No gender gap (d′ difference +0.00, interval −0.21 to +0.22). The one real pattern is by finger: thumbs are separated better than other fingers and ring fingers worse, both significant after correction. That fits the physics: a thumb has the largest print area, so there is more ridge detail to match.
+
+### Calibration
+
+A cosine score isn't a probability. Calibrators are fitted with person-level cross-validation; Cllr is the forensic-biometrics cost (0 = perfect, 1 = no information).
+""")
+
+code("""
+cal = json.load(open("results/calibration/calibration.json"))
+rows = [{"calibration": m, "Cllr": v["cllr"], "ECE": v["ece"], "Brier": v["brier"]}
+        for m, v in cal["conditions"]["clean"]["neural_stolen"]["methods"].items()]
+display(pd.DataFrame(rows).set_index("calibration"))
+pd.DataFrame(cal["threshold_cv"]).T[["threshold_mean", "threshold_sd", "false_accepts", "false_rejects", "cost_per_day"]]
+""")
+
+md("""
+* Reading the score as a probability is badly wrong (Cllr above 2, worse than no information). Both calibrators fix it on average.
+* But the threshold lives in the far tail of the impostor scores, and there **Platt scaling is wrong**: its logistic curve underestimates impostor risk at mid-range scores, so the threshold it implies lets in about 6× more impostors on held-out people. Isotonic regression follows the tail.
+* The out-of-sample check also shows the cost from section 4 was optimistic: a threshold tuned and measured on the same comparisons looks cheaper (190 a day) than it is on new people (about 350 a day).
+
+### A/B test on simulated login traffic
+
+10,000 simulated users log in for 28 days; every score is drawn from the real test comparisons of the finger that user is assigned. From day 15, half the users get the looser, cost-optimal threshold. The log is a SQLite database queried with the SQL files in `sql/`.
+""")
+
+code("""
+ab = json.load(open("results/ab_test/ab_test.json"))
+res_rows = [("per session (naive)", ab["primary_session_level_naive"]), ("per user", ab["primary_user_level"]),
+            ("per user + CUPED", ab["primary_cuped"])]
+pd.DataFrame([{"analysis": n, "difference (pp)": 100 * r["diff"], "95% low": 100 * r["low"],
+               "95% high": 100 * r["high"], "p": r["p_value"]} for n, r in res_rows]).set_index("analysis")
+""")
+
+code("""
+print(f"A/A false-positive rate over {ab['aa']['reshuffles']} reshuffles: {ab['aa']['false_positive_rate']:.1%}")
+print(f"CUPED variance reduction: {ab['cuped_variance_reduction']:.0%}")
+print(f"impostor sessions that got in (control / treatment): "
+      f"{ab['guardrail']['online']['control']['successes']} / {ab['guardrail']['online']['treatment']['successes']}")
+print(f"net value of the change: {ab['decision']['net_per_day']:+,.0f} per day at 1M logins")
+""")
+
+md("""
+* **Unit of analysis matters.** Users were randomised, so a user's logins are one correlated unit. Treating every login as independent gives an interval about 1.7× too narrow.
+* **CUPED** uses each user's pre-experiment failure rate to remove about half the variance, for a tighter estimate on the same data.
+* **The guardrail can't be tested online.** Impostors get in about once per 10,000 attempts, so a few hundred impostor sessions show nothing. That risk has to come from the offline evaluation, which is why the decision combines the online effect (fewer retries) with the offline FAR (more impostors) in money terms.
+* **Caveat:** the worn-sensor users' scores come from the half-print test when those score files are present, otherwise from a labelled synthetic degradation (see the report header).
+""")
+
+md("""
+## 8. The security side
 
 Accuracy is only half the job. The point of RevoPrint is that a leaked template should be useless and replaceable. Numbers from `results/metrics/`:
 """)
@@ -350,13 +416,15 @@ Old templates are never accepted after a key change, the two templates of the sa
 
 The last printed line is the honest limitation: an attacker who steals **both** the template and the key can invert it almost perfectly. RevoPrint protects the template, not the key.
 
-## 8. Conclusions
+## 9. Conclusions
 
 * **Protection is free in accuracy terms on this data.** EERs of all three systems are at the test set's resolution floor (about 0.01%) and the paired tests can't tell them apart.
 * **RevoPrint separates genuine from impostor scores much more clearly** (d′ 11.1 vs 9.5 for BioHashing and 8.2 for raw embeddings, all intervals tight and non-overlapping). That margin is what shows up as better robustness on damaged prints.
 * **Threshold choice should come from costs, not the EER.** Under the 1000 : 2 scenario RevoPrint's cheapest threshold (≈ 0.67) lets in about 0.2 impostors a day and rejects nobody, for the lowest daily cost of the three. It stays the cheapest at every point of the cost sweep, from a false accept costing 1 to 100,000.
 * **On damaged prints RevoPrint is clearly better than BioHashing** (4.7% vs 13.9% of real users rejected at a 0.1% false accept rate with half the print missing) and about level with the unprotected embeddings (4.7% vs 5.3% at 0.1%, 25.7% vs 25.3% at 0.01%).
 * **The security comes from the key mixing step.** The ablation shows it's what removes linkability and keyless inversion; the adversarial training added nothing measurable on top of it.
+* **It's fair across gender** (no measurable gap); thumbs match better and ring fingers worse.
+* **Picking the threshold is a statistics problem in itself.** Platt-calibrated probabilities put it in the wrong place, and an in-sample cost estimate is optimistic. The A/B test shows that loosening it would cut first-try failures, mostly for worn sensors, while the impostor side has to be judged offline.
 * **Limits:** SOCOFing's alterations are synthetic edits of one scan per finger, so these error rates are optimistic compared with real sensors. A person's other fingers score noticeably higher than strangers', and the dataset seems to contain at least one duplicated print.
 """)
 

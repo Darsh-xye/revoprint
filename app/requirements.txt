@@ -7,3 +7,5 @@ numpy
 opencv-python-headless
 PyYAML
 streamlit
+matplotlib
+pandas

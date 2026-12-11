@@ -1,0 +1,338 @@
+{
+  "n_boot": 1000,
+  "thresholds": {
+    "raw": 0.8045433163642883,
+    "biohash_stolen": 0.7890625,
+    "neural_stolen": 0.6680176258087158
+  },
+  "conditions": {
+    "clean": {
+      "groups": [
+        {
+          "attribute": "gender",
+          "group": "female",
+          "people": 29,
+          "fingers": 290,
+          "genuine_attempts": 2360,
+          "raw": {
+            "frr": 0.0,
+            "far": 0.0,
+            "dprime": 8.257552128303649
+          },
+          "biohash_stolen": {
+            "frr": 0.0,
+            "far": 4.129160128829796e-05,
+            "dprime": 9.363658436605204
+          },
+          "neural_stolen": {
+            "frr": 0.0,
+            "far": 0.00016516640515319185,
+            "dprime": 11.131684773703409,
+            "frr_low": 0.0,
+            "frr_high": 0.0,
+            "far_low": 6.204665073160052e-05,
+            "far_high": 0.0002861579051006552,
+            "dprime_low": 10.947222677454215,
+            "dprime_high": 11.319867870078594
+          }
+        },
+        {
+          "attribute": "gender",
+          "group": "male",
+          "people": 91,
+          "fingers": 910,
+          "genuine_attempts": 7509,
+          "raw": {
+            "frr": 0.00013317352510320947,
+            "far": 1.979361853738355e-05,
+            "dprime": 8.220425960062059
+          },
+          "biohash_stolen": {
+            "frr": 0.00013317352510320947,
+            "far": 0.00010556596553271225,
+            "dprime": 9.537270176390468
+          },
+          "neural_stolen": {
+            "frr": 0.0,
+            "far": 0.0001979361853738355,
+            "dprime": 11.129876213020038,
+            "frr_low": 0.0,
+            "frr_high": 0.0,
+            "far_low": 0.00012772661911530646,
+            "far_high": 0.0002799572309913646,
+            "dprime_low": 11.030074916598094,
+            "dprime_high": 11.225210325676098
+          }
+        },
+        {
+          "attribute": "hand",
+          "group": "Left",
+          "people": 120,
+          "fingers": 600,
+          "genuine_attempts": 5023,
+          "raw": {
+            "frr": 0.0,
+            "far": 2.992638110248788e-05,
+            "dprime": 8.131756516549013
+          },
+          "biohash_stolen": {
+            "frr": 0.0,
+            "far": 0.0001296809847774475,
+            "dprime": 9.421406242947644
+          },
+          "neural_stolen": {
+            "frr": 0.0,
+            "far": 0.00020948466771741515,
+            "dprime": 11.03453644536248,
+            "frr_low": 0.0,
+            "frr_high": 0.0,
+            "far_low": 0.00012929235995634534,
+            "far_high": 0.0002999294418627065,
+            "dprime_low": 10.930302215176681,
+            "dprime_high": 11.135086024534901
+          }
+        },
+        {
+          "attribute": "hand",
+          "group": "Right",
+          "people": 120,
+          "fingers": 600,
+          "genuine_attempts": 4846,
+          "raw": {
+            "frr": 0.0002063557573256294,
+            "far": 0.0,
+            "dprime": 8.3326709249705
+          },
+          "biohash_stolen": {
+            "frr": 0.0002063557573256294,
+            "far": 5.012330332618241e-05,
+            "dprime": 9.565431202929856
+          },
+          "neural_stolen": {
+            "frr": 0.0,
+            "far": 0.0001704192313090202,
+            "dprime": 11.229975384618104,
+            "frr_low": 0.0,
+            "frr_high": 0.0,
+            "far_low": 9.007361268655312e-05,
+            "far_high": 0.0002699427873499319,
+            "dprime_low": 11.116772685912194,
+            "dprime_high": 11.351457320813397
+          }
+        },
+        {
+          "attribute": "finger",
+          "group": "index",
+          "people": 120,
+          "fingers": 240,
+          "genuine_attempts": 1917,
+          "raw": {
+            "frr": 0.0005216484089723526,
+            "far": 5.0169321459927254e-05,
+            "dprime": 8.297856987362772
+          },
+          "biohash_stolen": {
+            "frr": 0.0005216484089723526,
+            "far": 5.0169321459927254e-05,
+            "dprime": 9.482466720190454
+          },
+          "neural_stolen": {
+            "frr": 0.0,
+            "far": 0.00022576194656967266,
+            "dprime": 11.127278249718819,
+            "frr_low": 0.0,
+            "frr_high": 0.0,
+            "far_low": 0.00010011970569793991,
+            "far_high": 0.0003738203685590747,
+            "dprime_low": 10.956099263010922,
+            "dprime_high": 11.280094302340112
+          }
+        },
+        {
+          "attribute": "finger",
+          "group": "little",
+          "people": 120,
+          "fingers": 240,
+          "genuine_attempts": 1970,
+          "raw": {
+            "frr": 0.0,
+            "far": 2.4910943377425704e-05,
+            "dprime": 8.329435721709434
+          },
+          "biohash_stolen": {
+            "frr": 0.0,
+            "far": 9.964377350970282e-05,
+            "dprime": 9.386178575674094
+          },
+          "neural_stolen": {
+            "frr": 0.0,
+            "far": 0.00024910943377425704,
+            "dprime": 11.16940677685823,
+            "frr_low": 0.0,
+            "frr_high": 0.0,
+            "far_low": 0.0001232776807102204,
+            "far_high": 0.0004192342543955986,
+            "dprime_low": 11.038364513088405,
+            "dprime_high": 11.300012591264009
+          }
+        },
+        {
+          "attribute": "finger",
+          "group": "middle",
+          "people": 120,
+          "fingers": 240,
+          "genuine_attempts": 1960,
+          "raw": {
+            "frr": 0.0,
+            "far": 0.0,
+            "dprime": 8.140352425450676
+          },
+          "biohash_stolen": {
+            "frr": 0.0,
+            "far": 0.00012436573475276092,
+            "dprime": 9.495318099567323
+          },
+          "neural_stolen": {
+            "frr": 0.0,
+            "far": 0.00019898517560441747,
+            "dprime": 11.134854288685034,
+            "frr_low": 0.0,
+            "frr_high": 0.0,
+            "far_low": 7.443766998197079e-05,
+            "far_high": 0.0003497556441160168,
+            "dprime_low": 10.981436477812503,
+            "dprime_high": 11.286785289186582
+          }
+        },
+        {
+          "attribute": "finger",
+          "group": "ring",
+          "people": 120,
+          "fingers": 240,
+          "genuine_attempts": 1989,
+          "raw": {
+            "frr": 0.0,
+            "far": 0.0,
+            "dprime": 7.977332108543256
+          },
+          "biohash_stolen": {
+            "frr": 0.0,
+            "far": 0.00015087507543753772,
+            "dprime": 9.32936968940185
+          },
+          "neural_stolen": {
+            "frr": 0.0,
+            "far": 0.00015087507543753772,
+            "dprime": 10.848788225035639,
+            "frr_low": 0.0,
+            "frr_high": 0.0,
+            "far_low": 5.0016224013426546e-05,
+            "far_high": 0.0002773533442170344,
+            "dprime_low": 10.701631023274635,
+            "dprime_high": 10.995275799784258
+          }
+        },
+        {
+          "attribute": "finger",
+          "group": "thumb",
+          "people": 120,
+          "fingers": 240,
+          "genuine_attempts": 2033,
+          "raw": {
+            "frr": 0.0,
+            "far": 0.0,
+            "dprime": 8.444292205162855
+          },
+          "biohash_stolen": {
+            "frr": 0.0,
+            "far": 2.4987506246876562e-05,
+            "dprime": 9.813878772654899
+          },
+          "neural_stolen": {
+            "frr": 0.0,
+            "far": 0.0001249375312343828,
+            "dprime": 11.400722149362627,
+            "frr_low": 0.0,
+            "frr_high": 0.0,
+            "far_low": 2.4832104058131834e-05,
+            "far_high": 0.000251052397537542,
+            "dprime_low": 11.233356483967887,
+            "dprime_high": 11.59268199033357
+          }
+        }
+      ],
+      "tests": [
+        {
+          "attribute": "gender",
+          "comparison": "female vs male",
+          "metric": "dprime",
+          "difference": 0.0018085606833704304,
+          "low": -0.20807772661708004,
+          "high": 0.2239582830172115,
+          "p_value": 0.952,
+          "p_holm": 1.0
+        },
+        {
+          "attribute": "hand",
+          "comparison": "Left vs Right",
+          "metric": "dprime",
+          "difference": -0.19543893925562372,
+          "low": -0.340265871794065,
+          "high": -0.0566603152890848,
+          "p_value": 0.012,
+          "p_holm": 0.06
+        },
+        {
+          "attribute": "finger",
+          "comparison": "index vs other fingers",
+          "metric": "dprime",
+          "difference": -0.004286658464957682,
+          "low": -0.17119045827883544,
+          "high": 0.16075394204310348,
+          "p_value": 0.974,
+          "p_holm": 1.0
+        },
+        {
+          "attribute": "finger",
+          "comparison": "little vs other fingers",
+          "metric": "dprime",
+          "difference": 0.04882531927223965,
+          "low": -0.08220068392562996,
+          "high": 0.17333631786712553,
+          "p_value": 0.474,
+          "p_holm": 1.0
+        },
+        {
+          "attribute": "finger",
+          "comparison": "middle vs other fingers",
+          "metric": "dprime",
+          "difference": 0.006195350957947099,
+          "low": -0.16230454167449232,
+          "high": 0.18000778387082456,
+          "p_value": 0.936,
+          "p_holm": 1.0
+        },
+        {
+          "attribute": "finger",
+          "comparison": "ring vs other fingers",
+          "metric": "dprime",
+          "difference": -0.3565811412783759,
+          "low": -0.519539631886649,
+          "high": -0.19264482097292351,
+          "p_value": 0.001,
+          "p_holm": 0.007
+        },
+        {
+          "attribute": "finger",
+          "comparison": "thumb vs other fingers",
+          "metric": "dprime",
+          "difference": 0.3359415664675449,
+          "low": 0.1627316494101656,
+          "high": 0.5370159373095139,
+          "p_value": 0.001,
+          "p_holm": 0.007
+        }
+      ]
+    }
+  }
+}

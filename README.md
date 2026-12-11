@@ -144,6 +144,26 @@ I retrained the protector four times with parts switched off ([results/ablation/
 
 Chance for rank-1 is 0.08% and the D_sys noise floor is about 0.02. Key mixing is what makes the templates unlinkable and non-invertible. The adversarial training added nothing measurable on top of it. I expected it to matter more, but once the mixing makes keyless inversion hopeless, the attacker has nothing left to learn from.
 
+### Would it hold up in production?
+
+Three more checks, all on the committed score files ([findings notebook](notebooks/findings.ipynb), section 7):
+
+**Fairness** ([results/FAIRNESS.md](results/FAIRNESS.md)). Error rates and score separation by gender, hand and finger, at the single threshold everyone shares. The bootstrap resamples people, since a person's fingers are correlated, and p-values are Holm-corrected because there are several tests. There's no gender gap (d′ difference +0.00, 95% CI −0.21 to +0.22). The one real pattern is that thumbs are separated better and ring fingers worse (both p = 0.007 after correction), which fits thumbs having the most ridge area.
+
+**Calibration** ([results/CALIBRATION.md](results/CALIBRATION.md)). Scores are turned into probabilities and likelihood ratios, using cross-validation split by person and measured with Cllr, the standard cost in forensic biometrics. Two findings I didn't expect:
+- **Platt scaling looks fine on average but is wrong in the tail.** Platt fits a logistic curve to the scores. It gets most of them right (low calibration error) but underestimates impostor risk at mid-range scores, which is where the threshold sits. The threshold it implies lets in about 6× more impostors on held-out people. Isotonic regression, which fits any increasing curve, follows the tail.
+- **The cost of 190 a day from the cost analysis above is optimistic.** That threshold was picked and measured on the same comparisons. On people it wasn't tuned on, the same procedure costs about 350 a day.
+
+**A/B test on simulated logins** ([results/AB_TEST.md](results/AB_TEST.md), SQL in [`sql/`](sql)). 10,000 simulated users log in for 28 days, with every score drawn from the real test comparisons, and everything goes into a SQLite database. On day 15, half the users get the looser, cost-optimal threshold. The analysis follows the usual order:
+- a power analysis on pre-experiment data only;
+- A/A checks: the test raised a false alarm in 4.7% of 1,000 reshuffles, against an expected 5%;
+- the test itself, analysed per user rather than per login. Users were randomised, so a user's logins are one correlated unit, and the per-login interval is 1.7× too narrow;
+- CUPED, which uses each user's pre-experiment behaviour to remove 48% of the variance.
+
+Result: first-try failures drop by 0.80 percentage points (95% CI 0.65 to 0.96, p < 0.001), almost all of it for users with worn sensors. Impostors are too rare to measure online, so that side comes from the offline evaluation, and the decision weighs both in money terms.
+
+The Streamlit app has a dashboard page for this, including a read-only SQL box to query the login data yourself.
+
 ### Limitations
 
 - **SOCOFing is easy.** The altered images are synthetic edits of the same scan as the enrolled image, which is why every method gets ~0.01% EER. Real repeated scans of a finger would give higher error rates. A dataset like FVC2004 would be a fairer test.
@@ -168,6 +188,9 @@ python -m src.train_protection --smoke-test
 python -m src.evaluate --smoke-test
 python -m src.analyze --smoke-test
 python -m src.ablation --smoke-test
+python -m src.fairness --smoke-test
+python -m src.calibration --smoke-test
+python -m src.abtest --smoke-test
 ```
 ```bash
 python -m pytest -q
@@ -181,10 +204,15 @@ The score files from the Colab run are committed in `results/scores/`, so the st
 python -m src.analyze --results-dir results
 ```
 ```bash
+python -m src.fairness --results-dir results
+python -m src.calibration --results-dir results
+python -m src.abtest --results-dir results
+```
+```bash
 python scripts/make_findings.py
 ```
 
-The first writes `results/ANALYSIS.md`, the second rebuilds and runs `notebooks/findings.ipynb`.
+These write `results/ANALYSIS.md`, `FAIRNESS.md`, `CALIBRATION.md` and `AB_TEST.md` (the A/B test first simulates the login database, about 5 seconds). The last command rebuilds and runs `notebooks/findings.ipynb`.
 
 ### Ablation study and MLflow
 
@@ -200,7 +228,7 @@ mlflow ui --backend-store-uri sqlite:///runs/default/mlflow.db
 streamlit run app/streamlit_app.py
 ```
 
-The demo walks through enroll → verify → simulate a breach → revoke → re-enroll → verify. It runs on CPU using the exported models in `checkpoints/demo/`. The bundled sample is one synthetic finger, which is enough for the revocation story; to see an impostor rejected, upload real prints (the model can't tell synthetic fingers apart, see `app/samples/README.md`). Deploying it for free on Streamlit Cloud is covered in [DEPLOY.md](DEPLOY.md).
+The demo walks through enroll → verify → simulate a breach → revoke → re-enroll → verify. A second page, **Login analytics**, shows the simulated login traffic, the A/B test result and a read-only SQL box. It runs on CPU using the exported models in `checkpoints/demo/`. The bundled sample is one synthetic finger, which is enough for the revocation story; to see an impostor rejected, upload real prints (the model can't tell synthetic fingers apart, see `app/samples/README.md`). Deploying it for free on Streamlit Cloud is covered in [DEPLOY.md](DEPLOY.md).
 
 ## Project layout
 
@@ -216,10 +244,15 @@ src/
   stats.py               bootstrap CIs, paired tests, d′
   cost.py                cost model for choosing a threshold
   analyze.py             statistics, cost and error analysis -> ANALYSIS.md
+  fairness.py            error rates by gender / hand / finger
+  calibration.py         scores -> probabilities, likelihood ratios, Cllr
+  login_sim.py           simulated login traffic in SQLite
+  abtest.py              power analysis, A/A checks, A/B test with CUPED
   ablation.py            ablation study
   tracking.py            optional MLflow logging
   export_demo.py         small CPU checkpoints for the demo
-app/                     Streamlit demo
+app/                     Streamlit demo + login analytics dashboard (app/pages/)
+sql/                     SQL queries on the login database
 notebooks/               Colab training notebook + findings notebook (both generated by scripts/)
 results/                 metrics, plots, score files from the Colab run
 tests/                   pytest

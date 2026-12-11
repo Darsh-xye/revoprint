@@ -1,0 +1,9 @@
+device,variant,period,genuine_sessions,first_try_failure,lockout_rate
+good,control,before,85298,2e-05,0.0
+good,treatment,before,84092,0.0002,0.0
+good,control,experiment,84294,7e-05,0.0
+good,treatment,experiment,83769,0.0,0.0
+worn,control,before,20322,0.13065,0.00276
+worn,treatment,before,21131,0.13478,0.00227
+worn,control,experiment,20088,0.13262,0.00274
+worn,treatment,experiment,21126,0.09467,0.00114

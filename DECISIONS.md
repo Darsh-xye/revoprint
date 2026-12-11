@@ -82,6 +82,44 @@ The EER threshold treats both mistakes as equally bad, which they never are. `sr
 
 One thing that surprised me: for RevoPrint the cheapest threshold (0.668) is looser than its EER threshold (0.704), not stricter. There are 999 real users for every impostor, so even at 500 times the cost per mistake, false accepts don't automatically dominate. For the raw embeddings it goes the other way (0.805 vs 0.743). The answer depends on the shape of each score distribution, which is the whole point of computing it instead of assuming it.
 
+## Fairness
+
+**People, not fingers or comparisons, are the unit.** All ten fingers of a person share skin type, ridge spacing and dryness, so they're correlated. The bootstrap draws people with replacement and recomputes every group on the same draw. That handles both kinds of comparison: hands and fingers are paired (the same people are in both groups), while gender is unpaired (different people).
+
+**One threshold for everyone.** Fairness is measured at the deployed threshold, not at each group's own EER, because that's what users actually get. A group with a lower d′ has its genuine scores closer to the threshold, so it's the first to suffer when prints get worse.
+
+**Holm correction.** Clean prints give 7 tests (more once the half-print scores are included). With 7 independent tests at p < 0.05, the chance of at least one false alarm is about 30%. Holm keeps it at 5%, and it's never less powerful than Bonferroni. It matters here: left vs right hand has p = 0.012 on its own but 0.06 after correction, so I don't report it as a finding.
+
+**FRR is only tested when there are at least 10 rejections.** On clean prints almost nobody is rejected, and a test on a handful of events means nothing. FAR is reported but never tested, for the same reason.
+
+**What can't be checked.** SOCOFing records gender, hand and finger, but not age or ethnicity, which are the attributes known to matter for fingerprints (older skin has worn ridges). Only 29 of the 120 test people are women, so the gender intervals are the widest.
+
+## Calibration
+
+**Cross-validation split by person.** Otherwise the calibrator sees other comparisons of the same finger in training, and the held-out numbers are optimistic.
+
+**Cllr as the main metric.** It's the standard in forensic speaker and fingerprint comparison. It scores the likelihood ratios themselves, so it doesn't depend on how common impostors are. Cllr_min, from isotonic regression fitted on the data itself, splits the cost into a part that's the scores' fault and a part that's the calibration's fault.
+
+**Why check the threshold out of sample.** The cost analysis picks the cheapest threshold and reports its cost on the same data. That's the classic mistake of tuning and evaluating on one set. Re-running the choice inside person-level cross-validation gave about 350 a day instead of 190, and showed that the threshold moves by ±0.06 between folds, because it's set by a few rare high-scoring impostors.
+
+**Platt scaling in the tail.** Platt's ECE was tiny, yet its Bayes-rule threshold was far too loose. Average calibration metrics are dominated by the bulk of the scores, and a security threshold only cares about the extreme tail. I'd now always check calibration at the decision point, not just on average.
+
+## Simulated logins and the A/B test
+
+**Why simulate.** There's no production traffic for a research project. Rather than invent numbers, every login score is drawn from the real test comparisons of the finger that user is assigned. That keeps the most important real-world property: some people's fingers are just harder to read, and they fail again and again. The traffic pattern itself (logins per day, retries, impostor share, worn sensors) is made up and lives in `config.yaml`.
+
+**Worn sensors** use the half-missing-print scores when those files are present. Otherwise they use a synthetic score penalty, and the report says which one was used.
+
+**Per-user analysis.** Randomisation was by user, so the user is the unit. Treating every login as independent made the interval 1.7× too narrow here, which is the most common A/B testing mistake there is.
+
+**CUPED.** It regresses each user's experiment-period metric on their own pre-period metric and subtracts the predictable part. That doesn't bias the effect, because the pre-period happened before treatment, but it removed 48% of the variance. It also corrected a small head start: by chance, the treatment group was already failing a bit more before the experiment.
+
+**Power analysis before looking at the result.** It uses pre-period data only, including the week-1 to week-2 correlation that CUPED will exploit, as a real team would do before launching.
+
+**Why the guardrail is offline.** At about 1 impostor success per 10,000 attempts, an online test would need millions of impostor sessions to see a doubling. So the impostor side of the decision comes from the 200,000 offline impostor comparisons, and the online test only measures what it can: the effect on real users.
+
+**SQL.** The log lives in SQLite with a `sessions` view built from raw attempts. The analysis queries are plain files in `sql/` (window functions for lockout gaps and funnel shares, per-user aggregation for the A/B unit), so they can be read and run without the Python.
+
 ## Ablation study
 
 `src/ablation.py` retrains the protector with parts removed, to check that each one earns its place:

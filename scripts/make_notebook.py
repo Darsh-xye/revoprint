@@ -160,12 +160,16 @@ display(Markdown(open(f"{RESULTS_DIR}/RESULTS.md").read()))
 
 md("""
 ## 11. Statistical analysis
-Bootstrap confidence intervals, paired significance tests, a cost-based threshold analysis and
-an error breakdown by alteration type. Writes `ANALYSIS.md`. About 5 minutes.
+Bootstrap confidence intervals, paired significance tests, a cost-based threshold analysis, an
+error breakdown, a fairness audit, calibration, and an A/B test on simulated login traffic.
+Writes `ANALYSIS.md`, `FAIRNESS.md`, `CALIBRATION.md` and `AB_TEST.md`. About 5 minutes.
 """)
 code(r'''
 # Step 11 - statistics on the saved score files (CPU only, always regenerated)
 run(f"python -m src.analyze {ARGS}")
+run(f"python -m src.fairness {ARGS}")        # error rates by gender / hand / finger
+run(f"python -m src.calibration {ARGS}")     # scores -> probabilities and likelihood ratios
+run(f"python -m src.abtest {ARGS} --rebuild")  # simulated logins in SQLite + A/B test
 display(Markdown(open(f"{RESULTS_DIR}/ANALYSIS.md").read()))
 ''')
 
@@ -194,13 +198,17 @@ run(f"python -m src.export_demo {ARGS} --demo-dir {DEMO_DIR}")
 shutil.copytree(RESULTS_DIR, "results", dirs_exist_ok=True)
 shutil.copytree(DEMO_DIR, "checkpoints/demo", dirs_exist_ok=True)
 
-# zip = results/ + checkpoints/demo/. The robustness score files are left out (large, and the
-# numbers from them are already in ANALYSIS.md).
+# zip = results/ + checkpoints/demo/. Of the robustness score files only the half-print and 30-degree
+# ones are kept (the analyses use them); the login database is rebuilt on demand, so it's left out.
+KEEP_ROBUST = ("robust_partial_0.5_", "robust_rotation_30_")
 import zipfile
 zip_path = f"{RUN_DIR}/revoprint_results.zip"
 with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
     for f in glob.glob(f"{RESULTS_DIR}/**/*", recursive=True):
-        if os.path.isfile(f) and not os.path.basename(f).startswith("robust_"):
+        name = os.path.basename(f)
+        if name.startswith("robust_") and not name.startswith(KEEP_ROBUST):
+            continue
+        if os.path.isfile(f) and not name.endswith(".db"):
             z.write(f, os.path.join("results", os.path.relpath(f, RESULTS_DIR)))
     for f in glob.glob(f"{DEMO_DIR}/*"):
         z.write(f, os.path.join("checkpoints", "demo", os.path.basename(f)))

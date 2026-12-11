@@ -151,3 +151,53 @@ def plot_grouped_bars(groups: Sequence[str], series: Dict[str, tuple], path, tit
     ax.tick_params(axis="x", labelsize=8)
     ax.legend(frameon=False, fontsize=8, labelcolor=TEXT)
     _save(fig, path)
+
+
+def plot_group_ci(groups: Sequence[str], series: Dict[str, tuple], path, title: str,
+                  xlabel: str, percent: bool = False) -> None:
+    """Horizontal dot + 95% CI per group. ``series``: label -> (values, lows, highs, color)."""
+    fig, ax = plt.subplots(figsize=(5.6, 0.45 * len(groups) + 1.4))
+    n = len(series)
+    ys = np.arange(len(groups))
+    for k, (label, (v, lo, hi, color)) in enumerate(series.items()):
+        off = (k - (n - 1) / 2) * 0.25
+        v, lo, hi = map(np.asarray, (v, lo, hi))
+        ax.errorbar(v, ys + off, xerr=[v - lo, hi - v], fmt="o", color=color, ms=6,
+                    capsize=3, linewidth=1.5, label=label)
+    ax.set_yticks(ys, groups)
+    ax.invert_yaxis()
+    if percent:
+        ax.xaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    _style(ax, title, xlabel, "")
+    if n > 1:
+        ax.legend(frameon=False, fontsize=8, labelcolor=TEXT)
+    _save(fig, path)
+
+
+def plot_reliability(curves: Dict[str, tuple], path, title: str) -> None:
+    """Reliability diagram. ``curves``: label -> (mean_predicted, observed_rate, color)."""
+    fig, ax = plt.subplots(figsize=(4.4, 4.2))
+    ax.plot([0, 1], [0, 1], color=TEXT2, linewidth=1, linestyle="--", label="perfect calibration")
+    for label, (x, y, color) in curves.items():
+        ax.plot(x, y, color=color, marker="o", markersize=5, linewidth=2, label=label)
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    _style(ax, title, "Predicted probability of a genuine match", "Observed share of genuine matches")
+    ax.legend(frameon=False, fontsize=8, labelcolor=TEXT)
+    _save(fig, path)
+
+
+def plot_daily(days: Sequence[int], series: Dict[str, tuple], path, title: str, ylabel: str,
+               marker_day: float | None = None, marker_label: str = "", percent: bool = True) -> None:
+    """Daily metric lines with an optional vertical marker. ``series``: label -> (values, color)."""
+    fig, ax = plt.subplots(figsize=(6.4, 3.4))
+    for label, (vals, color) in series.items():
+        ax.plot(days, vals, color=color, linewidth=2, label=label)
+    if marker_day is not None:
+        ax.axvline(marker_day, color=TEXT2, linestyle="--", linewidth=1)
+        ax.text(marker_day, ax.get_ylim()[1], f" {marker_label}", color=TEXT2, fontsize=8, va="top")
+    if percent:
+        ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    _style(ax, title, "Day", ylabel)
+    ax.legend(frameon=False, fontsize=8, labelcolor=TEXT)
+    _save(fig, path)

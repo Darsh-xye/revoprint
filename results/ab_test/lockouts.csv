@@ -1,0 +1,10 @@
+user_id,device,variant,lockouts,first_lockout_day,avg_days_between
+1909,worn,control,2,1,14.0
+8647,worn,treatment,2,1,1.0
+4815,worn,control,2,3,6.0
+8097,worn,control,2,6,11.0
+9065,worn,control,2,6,21.0
+6223,worn,control,2,7,10.0
+2775,worn,treatment,2,12,4.0
+3652,worn,treatment,2,13,15.0
+1150,worn,control,2,18,4.0

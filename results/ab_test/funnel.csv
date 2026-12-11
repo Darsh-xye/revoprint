@@ -1,0 +1,9 @@
+variant,outcome,sessions,share
+control,1,101712,0.97442
+control,2,2293,0.02197
+control,3,322,0.00308
+control,locked out,55,0.00053
+treatment,1,102895,0.98093
+treatment,2,1816,0.01731
+treatment,3,160,0.00153
+treatment,locked out,24,0.00023

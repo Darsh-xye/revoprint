@@ -4,7 +4,8 @@ from pathlib import Path
 
 import numpy as np
 
-from src import ablation, analyze, evaluate, export_demo, tracking, train_encoder, train_protection
+from src import (abtest, ablation, analyze, calibration, evaluate, export_demo, fairness, tracking,
+                 train_encoder, train_protection)
 from src.utils import load_checkpoint, read_json
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,9 +55,17 @@ def test_full_pipeline_and_resume(smoke_cfg, tmp_path):
     for f in ("det_clean.png", "cost_clean.png", "analysis.json", "clean_by_level.csv"):
         assert (res / "analysis" / f).exists(), f
 
+    # --- fairness, calibration, simulated A/B test ---
+    f = fairness.run(cfg)
+    assert "clean" in f["conditions"] and (res / "FAIRNESS.md").exists()
+    c = calibration.run(cfg)
+    assert "threshold_cv" in c and (res / "CALIBRATION.md").exists()
+    ab = abtest.run(cfg, rebuild=True)
+    assert 0 <= ab["aa"]["false_positive_rate"] <= 1 and (res / "AB_TEST.md").exists()
+
     # --- ablation (two variants), logged to MLflow when it's installed ---
-    ab = ablation.run(cfg, only=["concat", "full"])
-    assert set(ab) == {"concat", "full"}
+    abl = ablation.run(cfg, only=["concat", "full"])
+    assert set(abl) == {"concat", "full"}
     assert (res / "ablation" / "ABLATION.md").exists()
     assert (out / "ablation" / "full" / "final.pt").exists()
     if tracking.mlflow is not None:
