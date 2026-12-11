@@ -183,7 +183,7 @@ def test_rate_limit(make_client):
 def test_demo_routes_off_by_default(make_client):
     with make_client(demo=False) as c:
         assert c.get("/health").json()["demo_routes"] is False
-        assert c.get("/v1/demo/feed").status_code == 404
+        assert c.get("/v1/demo/db").status_code == 404
         assert c.post("/v1/demo/lab/enroll", files=img(IMG1), data={"service": "bank"}).status_code == 404
 
 
@@ -209,12 +209,8 @@ def test_breach_lab_story(client):
     assert set(rows) == {"bank", "gym"} and all("key_token" not in r and "seed" not in str(r) for r in dump["rows"])
     stolen = rows["bank"]["template"]
 
-    # attack A: same finger at two services can't be linked, unlike raw embeddings
-    linked = float(np.dot(rows["bank"]["template"], rows["gym"]["template"]))
-    raw = client.post("/v1/demo/raw-compare",
-                      files={"image_a": ("a.png", IMG1, "image/png"),
-                             "image_b": ("b.png", IMG2, "image/png")}).json()
-    assert abs(linked) < 0.3 and raw["linked"] is True and raw["score"] > 0.8
+    # same finger at two services, different keys: the templates don't link
+    assert abs(float(np.dot(rows["bank"]["template"], rows["gym"]["template"]))) < 0.3
     # attack B: right finger, guessed key
     assert verify(client, bank["user_id"], "0123456789abcdef").json()["match"] is False
     # attack C: replay works before the revoke
@@ -229,8 +225,9 @@ def test_breach_lab_story(client):
     assert r["match"] is False
     assert verify(client, new["user_id"], new["key_token"]).json()["match"] is True
 
-    feed = client.get("/v1/demo/feed").json()
-    assert feed and all(f["user"].startswith("lab · ") for f in feed)
+    db = client.get("/v1/demo/db").json()
+    assert "key" not in " ".join(db["columns"]["users"]).replace("key_version", "")
+    assert db["counts"]["users"] == 2 and len(db["users"][0]["template"]) == 3
 
 
 def test_lab_never_exposes_real_users(client):
@@ -242,8 +239,6 @@ def test_lab_never_exposes_real_users(client):
     assert client.get("/v1/demo/lab/00000000/dump").status_code == 404
     assert client.post(f"/v1/demo/lab/{lab}/replay",
                        json={"service": "realuser", "template": [0.0] * 256}).status_code == 400
-    feed = client.get("/v1/demo/feed").json()
-    assert "realuser" not in str(feed) and any(f["user"] == "r•••" for f in feed)
 
 
 def test_lab_users_expire(client):

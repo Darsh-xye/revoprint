@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>RevoPrint: fingerprints you can revoke</title>
-  <meta name="description" content="Fingerprint sign-in where a stolen database is useless: the server never holds your key, and one click makes old templates worthless.">
+  <meta name="description" content="Fingerprint sign-in where a stolen database is useless: the server never holds your key, and a revoke makes old templates worthless.">
   <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
@@ -15,8 +15,9 @@
       <a class="brand" href="#try"><span class="logo" aria-hidden="true"></span>RevoPrint</a>
       <nav aria-label="Sections">
         <a href="#try" class="nav-wide">Try it</a>
-        <a href="#lab" class="lab-link" hidden>Breach Lab</a>
-        <a href="#how">How it works</a>
+        <a href="#lab" class="demo-only" hidden>Breach Lab</a>
+        <a href="#db" class="demo-only nav-wide" hidden>Database</a>
+        <a href="#built">How it's built</a>
         <a href="/docs" class="nav-wide">API</a>
       </nav>
     </div>
@@ -24,184 +25,148 @@
 
   <section class="hero">
     <div class="wrap">
-      <p class="eyebrow">Revocable biometrics</p>
       <h1>You can't change your fingerprint.<br>You can change what the server stores.</h1>
-      <p class="lede">RevoPrint mixes your print with a secret key that never leaves your device. If the database is stolen, the attacker gets templates without keys, and one revoke makes them worthless.</p>
-      <div class="hero-cta">
-        <a class="btn primary" href="#lab" id="cta-lab" hidden>Run the breach simulation</a>
-        <a class="btn" href="#try">Enroll a finger</a>
-      </div>
+      <p class="lede">The server stores a protected template made from your print <em>and</em> a secret key. The key stays with you. If the database leaks, you revoke, and the stolen copy stops working.</p>
+      <p class="runtime" id="runtime"></p>
     </div>
   </section>
 
-  <div class="wrap layout">
-    <main>
-      <!-- ============ TRY IT ============ -->
-      <section id="try" class="block">
-        <h2 class="section-title">Try it</h2>
-        <p class="section-sub">Use the sample prints or upload your own image. The key is kept in this browser, the way a phone app would keep it.</p>
+  <main class="wrap">
+    <!-- ============ 1. TRY IT ============ -->
+    <section id="try" class="block">
+      <h2 class="section-title"><span class="sec-num">1</span>Try it</h2>
+      <p class="section-sub">Enroll with a sample print, then sign in. Under each result, “Behind the scenes” shows what FastAPI, the model and SQLite did.</p>
 
-        <div id="apikey-box" class="card" hidden>
-          <label for="apikey">API key for this server</label>
-          <input id="apikey" type="password" autocomplete="off" placeholder="Ask whoever runs this server">
+      <div id="apikey-box" class="card" hidden>
+        <label for="apikey">API key for this server</label>
+        <input id="apikey" type="password" autocomplete="off" placeholder="Ask whoever runs this server">
+      </div>
+
+      <div class="card">
+        <label for="uid">User ID</label>
+        <input id="uid" placeholder="e.g. alice" maxlength="64" autocomplete="username">
+        <p class="hint" id="key-status"></p>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Actions">
+        <button role="tab" data-tab="enroll" aria-selected="true">Enroll</button>
+        <button role="tab" data-tab="verify" aria-selected="false">Sign in</button>
+        <button role="tab" data-tab="account" aria-selected="false">Revoke / delete</button>
+      </div>
+
+      <div class="card tab" id="tab-enroll">
+        <div class="slot" data-slot="enroll" data-default="1"></div>
+        <label class="check"><input type="checkbox" id="consent"> I agree to my fingerprint being turned into a protected template. The image itself is not stored.</label>
+        <button class="btn primary wide" id="enroll-btn">Enroll</button>
+      </div>
+
+      <div class="card tab" id="tab-verify" hidden>
+        <div class="slot" data-slot="verify" data-default="2"></div>
+        <label for="verify-key">Key <span class="hint">(filled in from this browser)</span></label>
+        <input id="verify-key" class="mono" placeholder="16 characters" autocomplete="off" spellcheck="false">
+        <button class="btn primary wide" id="verify-btn">Sign in</button>
+      </div>
+
+      <div class="card tab" id="tab-account" hidden>
+        <p class="hint">Both need your finger and your key, so nobody else can do them for you.</p>
+        <div class="slot" data-slot="account" data-default="2"></div>
+        <label for="acct-key">Key</label>
+        <input id="acct-key" class="mono" placeholder="16 characters" autocomplete="off" spellcheck="false">
+        <div class="row">
+          <button class="btn" id="revoke-btn">Revoke my key</button>
+          <button class="btn danger" id="delete-btn">Delete my account</button>
         </div>
+      </div>
 
-        <div class="card">
-          <label for="uid">User ID</label>
-          <input id="uid" placeholder="e.g. alice" maxlength="64" autocomplete="username">
-          <p class="hint" id="key-status"></p>
-        </div>
+      <div id="result" class="result" hidden aria-live="polite"></div>
+    </section>
 
-        <div class="tabs" role="tablist" aria-label="Actions">
-          <button role="tab" data-tab="enroll" aria-selected="true">Enroll</button>
-          <button role="tab" data-tab="verify" aria-selected="false">Sign in</button>
-          <button role="tab" data-tab="account" aria-selected="false">My account</button>
-        </div>
+    <!-- ============ 2. BREACH LAB ============ -->
+    <section id="lab" class="block demo-only" hidden>
+      <h2 class="section-title"><span class="sec-num">2</span>Breach Lab</h2>
+      <p class="section-sub">What happens when the database is stolen. Runs on the real model, with a sandbox user that's deleted after two hours.</p>
 
-        <div class="card tab" id="tab-enroll">
-          <div class="slot" data-slot="enroll" data-default="1"></div>
-          <label class="check"><input type="checkbox" id="consent"> I agree to my fingerprint being processed into a protected template. The image itself is not stored.</label>
-          <label class="check"><input type="checkbox" id="remember" checked> Keep my key in this browser</label>
-          <button class="btn primary wide" id="enroll-btn">Enroll</button>
-        </div>
+      <ol class="steps">
+        <li class="step" id="step-1" data-state="active">
+          <div class="step-head"><span class="num">1</span><h3>Alice enrolls at her bank</h3></div>
+          <p>Her key goes to her phone. The bank's database gets only the template.</p>
+          <button class="btn primary" id="lab-enroll">Enroll Alice</button>
+          <div class="out" id="out-1"></div>
+        </li>
+        <li class="step" id="step-2" data-state="locked">
+          <div class="step-head"><span class="num">2</span><h3>A hacker steals the database</h3></div>
+          <p>They copy Alice's template and send it straight to the bank's matcher.</p>
+          <button class="btn danger" id="lab-steal" disabled>Steal it and break in</button>
+          <div class="out" id="out-2"></div>
+        </li>
+        <li class="step" id="step-3" data-state="locked">
+          <div class="step-head"><span class="num">3</span><h3>Alice revokes, the hacker tries again</h3></div>
+          <p>Alice re-enrolls the same finger and gets a new key. The hacker replays the same stolen template.</p>
+          <button class="btn primary" id="lab-revoke" disabled>Revoke, then replay the stolen copy</button>
+          <div class="out" id="out-3"></div>
+        </li>
+      </ol>
+      <div class="row lab-foot">
+        <button class="btn" id="lab-reset">Start over</button>
+      </div>
+    </section>
 
-        <div class="card tab" id="tab-verify" hidden>
-          <div class="slot" data-slot="verify" data-default="2"></div>
-          <label for="verify-key">Key <span class="hint">(filled in if this browser has it)</span></label>
-          <input id="verify-key" class="mono" placeholder="16 characters" autocomplete="off" spellcheck="false">
-          <button class="btn primary wide" id="verify-btn">Sign in</button>
-        </div>
+    <!-- ============ 3. DATABASE ============ -->
+    <section id="db" class="block demo-only" hidden>
+      <h2 class="section-title"><span class="sec-num">3</span>What's in the database</h2>
+      <p class="section-sub">The live contents of the SQLite file. It updates after every action above. Look at the columns: there is nowhere to store a key.</p>
+      <div class="card db-card">
+        <div class="db-head"><span class="chip" id="db-file">revoprint.db</span><button class="btn small" id="db-refresh">Refresh</button></div>
+        <h4 class="tbl-title">users <span class="hint" id="users-count"></span></h4>
+        <div class="tbl-wrap"><table class="tbl" id="users-tbl"></table></div>
+        <h4 class="tbl-title">attempts <span class="hint" id="attempts-count"></span></h4>
+        <div class="tbl-wrap"><table class="tbl" id="attempts-tbl"></table></div>
+      </div>
+    </section>
 
-        <div class="card tab" id="tab-account" hidden>
-          <p class="hint">Both need your finger and your current key, so nobody else can do them for you.</p>
-          <div class="slot" data-slot="account" data-default="2"></div>
-          <label for="acct-key">Key</label>
-          <input id="acct-key" class="mono" placeholder="16 characters" autocomplete="off" spellcheck="false">
-          <div class="row">
-            <button class="btn" id="revoke-btn">Revoke key</button>
-            <button class="btn danger" id="delete-btn">Delete my account</button>
+    <!-- ============ 4. HOW IT'S BUILT ============ -->
+    <section id="built" class="block">
+      <h2 class="section-title"><span class="sec-num" id="built-num">4</span>How it's built</h2>
+      <p class="section-sub">The model in the middle, and three tools around it. Each has one job.</p>
+
+      <div class="arch" role="img" aria-label="The web page sends requests to FastAPI. FastAPI runs the model and reads and writes SQLite. FastAPI, the model and SQLite all run inside one Docker container; the SQLite file sits on a Docker volume.">
+        <div class="arch-node client"><b>This page</b><span>or a phone app, a door scanner…</span></div>
+        <div class="arch-link"><span>HTTP request</span></div>
+        <div class="docker">
+          <div class="docker-label">🐳 Docker container</div>
+          <div class="arch-row">
+            <div class="arch-node api"><b>FastAPI</b><span>/v1/users/{id}/enroll<br>/verify · /revoke</span></div>
+            <div class="arch-link small"></div>
+            <div class="arch-node model"><b>Model</b><span>ResNet-18 + key-based protector</span></div>
+            <div class="arch-link small"></div>
+            <div class="arch-node db"><b>SQLite</b><span>users · attempts<br>on a Docker volume</span></div>
           </div>
-          <p class="hint">Revoke deletes your template; enroll again to get a new key. Delete erases everything about you.</p>
         </div>
+      </div>
 
-        <div id="result" class="result" hidden aria-live="polite"></div>
-      </section>
-
-      <!-- ============ BREACH LAB ============ -->
-      <section id="lab" class="block" hidden>
-        <h2 class="section-title">Breach Lab</h2>
-        <p class="section-sub">Alice uses the same finger at two services, her bank and her gym. Then both databases get stolen. Play the attacker, then play Alice. Everything here runs on the real model, in a sandbox that never touches real users.</p>
-
-        <ol class="steps">
-          <li class="step" id="step-1" data-state="active">
-            <div class="step-head"><span class="num">1</span><h3>Alice signs up twice</h3></div>
-            <p>Same finger, a different key at each service. Each key stays on Alice's phone.</p>
-            <div class="slot" data-slot="lab" data-default="1"></div>
-            <button class="btn primary" id="lab-enroll">Enroll Alice at the Bank and the Gym</button>
-            <div class="out" id="out-1"></div>
-          </li>
-
-          <li class="step" id="step-2" data-state="locked">
-            <div class="step-head"><span class="num">2</span><h3>The breach</h3></div>
-            <p>An attacker copies both databases. Here's everything they get.</p>
-            <button class="btn danger" id="lab-steal" disabled>Steal the databases</button>
-            <div class="out" id="out-2"></div>
-          </li>
-
-          <li class="step" id="step-3" data-state="locked">
-            <div class="step-head"><span class="num">3</span><h3>Attack</h3></div>
-            <p>Three things an attacker would try with the stolen data.</p>
-            <div class="attacks">
-              <div class="attack">
-                <h4>Track Alice across services</h4>
-                <p class="hint">Do the Bank row and the Gym row belong to the same person?</p>
-                <button class="btn" id="atk-link" disabled>Try to link</button>
-                <div class="out" id="out-link"></div>
-              </div>
-              <div class="attack">
-                <h4>Use a photo of her finger</h4>
-                <p class="hint">The attacker lifted her print from a glass, but has to guess the key.</p>
-                <button class="btn" id="atk-photo" disabled>Sign in as Alice</button>
-                <div class="out" id="out-photo"></div>
-              </div>
-              <div class="attack">
-                <h4>Replay the stolen template</h4>
-                <p class="hint">Send the stolen Bank template straight to the matcher.</p>
-                <button class="btn" id="atk-replay" disabled>Replay at the Bank</button>
-                <div class="out" id="out-replay"></div>
-              </div>
-            </div>
-          </li>
-
-          <li class="step" id="step-4" data-state="locked">
-            <div class="step-head"><span class="num">4</span><h3>Alice revokes</h3></div>
-            <p>The Bank tells Alice about the breach. She revokes and re-enrolls with the same finger. Her phone gets a new key.</p>
-            <button class="btn primary" id="lab-revoke" disabled>Revoke and re-enroll at the Bank</button>
-            <div class="out" id="out-4"></div>
-          </li>
-
-          <li class="step" id="step-5" data-state="locked">
-            <div class="step-head"><span class="num">5</span><h3>The attacker tries again</h3></div>
-            <p>Same stolen data, same finger. Alice signs in with her new key.</p>
-            <div class="row">
-              <button class="btn danger" id="lab-again" disabled>Replay the stolen template again</button>
-              <button class="btn" id="lab-alice" disabled>Alice signs in</button>
-            </div>
-            <div class="out" id="out-5"></div>
-          </li>
-        </ol>
-        <div class="row lab-foot">
-          <button class="btn" id="lab-reset">Start over</button>
-          <span class="hint" id="lab-id"></span>
+      <div class="why">
+        <div class="why-card">
+          <h3>FastAPI: turns the model into a service</h3>
+          <p>A trained model is just a file. FastAPI wraps it in web routes, so any app can send a fingerprint and get an answer back. It also checks inputs, enforces API keys and rate limits, and writes the API docs at <a href="/docs">/docs</a> by itself.</p>
         </div>
-      </section>
-
-      <!-- ============ HOW IT WORKS ============ -->
-      <section id="how" class="block">
-        <h2 class="section-title">How it works</h2>
-        <div class="pipeline" role="img" aria-label="Fingerprint goes into a ResNet-18 encoder producing a 512-number embedding that is never stored. The embedding and your key go into the protector network, which outputs a 256-number template. Only the template is stored; the key stays on your device.">
-          <div class="node"><span class="node-k">Your finger</span><span class="node-v">image</span></div>
-          <div class="arrow" aria-hidden="true"></div>
-          <div class="node"><span class="node-k">Encoder</span><span class="node-v">ResNet-18 + ArcFace</span></div>
-          <div class="arrow" aria-hidden="true"><span>512-d, not stored</span></div>
-          <div class="node accent"><span class="node-k">Protector</span><span class="node-v">key-gated network</span>
-            <span class="key-in">🔑 your key, from your device</span></div>
-          <div class="arrow" aria-hidden="true"><span>256-d</span></div>
-          <div class="node"><span class="node-k">Database</span><span class="node-v">template only</span></div>
+        <div class="why-card">
+          <h3>SQLite: remembers who's enrolled</h3>
+          <p>Templates and every sign-in attempt are kept in one file, so nothing is lost on restart. That gives an audit log and a lockout after 5 failures. It stores templates only, never keys. No separate database server to run; swap in Postgres if it ever needs to scale.</p>
         </div>
-
-        <div class="tiles">
-          <div class="tile"><span class="tile-v">0.00%</span><span class="tile-k">stolen templates accepted after a revoke</span></div>
-          <div class="tile"><span class="tile-v">0.026</span><span class="tile-k">linkability D<sub>sys</sub> across services (0 = unlinkable, 1 = fully linkable)</span></div>
-          <div class="tile"><span class="tile-v">0%</span><span class="tile-k">of fingerprints rebuilt by a trained attacker who has templates but no keys</span></div>
-          <div class="tile"><span class="tile-v">0.01%</span><span class="tile-k">equal error rate, same as the unprotected model</span></div>
+        <div class="why-card">
+          <h3>Docker: runs the same everywhere</h3>
+          <p>Python, PyTorch, the model and the code are packed into one image. <code>docker compose up</code> starts it on any laptop or cloud server, no installs needed. The database lives on a volume, so it survives restarts and upgrades.</p>
         </div>
+      </div>
 
-        <figure class="chart-card">
-          <figcaption>
-            <strong>Half the print missing: equal error rate</strong>
-            <span class="hint">Lower is better. SOCOFing test set, people never seen in training.</span>
-          </figcaption>
-          <div class="bars" id="bars"></div>
-          <table class="sr-only">
-            <caption>Equal error rate with 50% of the print missing</caption>
-            <tr><th>System</th><th>EER</th></tr>
-            <tr><td>Unprotected embedding</td><td>0.68%</td></tr>
-            <tr><td>BioHashing</td><td>1.35%</td></tr>
-            <tr><td>RevoPrint</td><td>0.52%</td></tr>
-          </table>
-        </figure>
-
-        <p class="honest"><strong>The catch:</strong> security rests on the key. An attacker with both a template <em>and</em> its key rebuilt the embedding every time in our tests, so keys belong in a phone keystore or a smart card, never in the same database.</p>
-      </section>
-    </main>
-
-    <aside id="feed" class="feed" hidden aria-label="Live activity">
-      <div class="feed-head"><span class="pulse" aria-hidden="true"></span>Live activity</div>
-      <ol id="feed-list"></ol>
-      <p class="hint feed-empty" id="feed-empty">Nothing yet. Enroll a finger or run the lab.</p>
-    </aside>
-  </div>
+      <div class="tiles">
+        <div class="tile"><span class="tile-v">0.00%</span><span class="tile-k">stolen templates accepted after a revoke</span></div>
+        <div class="tile"><span class="tile-v">0.01%</span><span class="tile-k">error rate, same as the unprotected model</span></div>
+        <div class="tile"><span class="tile-v">~10 ms</span><span class="tile-k">per fingerprint check on a CPU</span></div>
+      </div>
+      <p class="hint">Results on the SOCOFing test set (people not seen in training). Security rests on the key: keep it on the device, never in the same database.</p>
+    </section>
+  </main>
 
   <footer class="wrap foot">
     <a href="/docs">API docs</a> · <a href="https://github.com/Darsh-xye/revoprint">Source on GitHub</a>

@@ -233,7 +233,8 @@ def health(request: Request):
     s, m = request.app.state.settings, get_models(request)
     return {"status": "ok", "version": VERSION, "threshold": round(m.threshold, 4),
             "template_dim": m.protector.template_dim, "auth_required": s.auth_required,
-            "demo_routes": s.demo}
+            "demo_routes": s.demo, "in_docker": os.path.exists("/.dockerenv"),
+            "database": "sqlite"}
 
 
 # ---------------- users ----------------
@@ -437,26 +438,29 @@ def lab_revoke(body: LabServiceIn, lab_id: str = LAB_ID, store: Store = Depends(
     return {"service": body.service, "status": "revoked"}
 
 
-@app.post("/v1/demo/raw-compare", dependencies=demo_limited, tags=["breach lab"])
-async def raw_compare(image_a: UploadFile = File(...), image_b: UploadFile = File(...),
-                      models=Depends(get_models)):
-    """What a system WITHOUT template protection would store: the plain embedding.
-    Two services storing it would see the same person as near-identical vectors."""
-    ea = models.embed(await read_image(image_a))
-    eb = models.embed(await read_image(image_b))
-    score = float(torch.nn.functional.cosine_similarity(ea[None], eb[None])[0])
-    thr = float(models.meta.get("raw_threshold", 0.5))
-    return {"score": round(score, 4), "threshold": round(thr, 4), "linked": score >= thr}
-
-
-@app.get("/v1/demo/feed", dependencies=demo, tags=["breach lab"])
-def feed(store: Store = Depends(get_store)):
-    """Recent activity for the live panel. User ids are masked."""
-    def mask(uid: str) -> str:
-        if uid.startswith("lab-"):
-            return "lab · " + uid.rsplit("-", 1)[1]
-        return uid[0] + "•••" if uid else "?"
-    return [{"ts": a["ts"], "kind": a["kind"], "user": mask(a["user_id"]),
-             "accepted": None if a["accepted"] is None else bool(a["accepted"]),
-             "score": None if a["score"] is None else round(a["score"], 3)}
-            for a in store.recent_attempts(25)]
+@app.get("/v1/demo/db", dependencies=demo, tags=["breach lab"])
+def db_view(store: Store = Depends(get_store)):
+    """A look inside the SQLite file for the demo page: the real column list (there is no
+    key column), the latest users and the latest attempts. Demo mode only."""
+    with store.connect() as con:
+        cols = {t: [r["name"] for r in con.execute(f"PRAGMA table_info({t})")]
+                for t in ("users", "attempts")}
+        users = con.execute("SELECT user_id, status, key_version, template, updated_at FROM users "
+                            "ORDER BY updated_at DESC LIMIT 8").fetchall()
+        attempts = con.execute("SELECT user_id, kind, score, accepted, ts FROM attempts "
+                               "ORDER BY id DESC LIMIT 8").fetchall()
+        counts = {t: con.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in cols}
+    return {
+        "file": Path(store.path).name,
+        "columns": cols,
+        "counts": counts,
+        "users": [{"user_id": u["user_id"], "status": u["status"], "key_version": u["key_version"],
+                   "template": None if u["template"] is None else
+                   _rounded(np.frombuffer(u["template"], dtype=np.float32)[:3]),
+                   "template_bytes": 0 if u["template"] is None else len(u["template"]),
+                   "updated_at": u["updated_at"]} for u in users],
+        "attempts": [{"user_id": a["user_id"], "kind": a["kind"],
+                      "score": None if a["score"] is None else round(a["score"], 3),
+                      "accepted": None if a["accepted"] is None else bool(a["accepted"]),
+                      "ts": a["ts"]} for a in attempts],
+    }

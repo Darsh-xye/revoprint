@@ -76,7 +76,7 @@ docker compose down        # stop; users are kept in the revoprint-data volume
 docker compose down -v     # stop and wipe the database
 ```
 
-The Breach Lab and the live activity panel are on by default with compose (`REVOPRINT_DEMO=1`). The lab only touches its own sandbox users, so it's fine to leave on for a public demo; set it to `0` for a deployment with real users if you don't want the activity panel.
+Demo mode is on by default with compose (`REVOPRINT_DEMO=1`): it shows the Breach Lab and a live view of the database. That's what you want for showing the project. For a deployment with real users, set it to `0`, since the database view lists user IDs.
 
 If Docker Hub says "429 Too Many Requests" when pulling the base image, run `docker login` (free account) or wait a bit.
 
