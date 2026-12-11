@@ -94,6 +94,27 @@ evaluation:
   attacker_steps_per_epoch: 200
   attacker_batch_size: 512
 
+analysis:
+  n_boot: 1000                  # bootstrap resamples for confidence intervals
+  # deployment scenario used to turn error rates into daily numbers and cost
+  cost:
+    daily_attempts: 1000000
+    impostor_share: 0.001       # 1 in 1,000 attempts is an impostor
+    cost_false_accept: 1000     # fraud cost of letting one impostor in
+    cost_false_reject: 2        # cost of a real user being rejected (retry, support)
+
+tracking:
+  mlflow: true                  # log training runs to <out_dir>/mlflow.db if mlflow is installed
+
+ablation:
+  epochs: 20                    # shorter protection training per variant
+  attacker_epochs: 15           # fresh attackers at test time (main run: 30)
+  variants:                     # overrides of the protection section
+    concat:      {conditioning: concat, key_mixing: false}   # key just appended to the input
+    film:        {conditioning: film,   key_mixing: false}   # key gates the hidden units
+    film_mix_no_adversary: {w_irrev: 0.0}                    # full model, no attacker in training
+    full:        {}                                          # the main model, same short schedule
+
 # ----------------------------------------------------------------------------
 # --smoke-test: tiny synthetic run that finishes in about a minute on a CPU.
 # ----------------------------------------------------------------------------
@@ -124,6 +145,8 @@ smoke_test:
     samples_per_class: 2
     adv_warmup_epochs: 0
   biohash: {n_bits: 64}
+  analysis: {n_boot: 50}
+  ablation: {epochs: 1, attacker_epochs: 1}
   evaluation:
     batch_size: 64
     max_impostors: 2000

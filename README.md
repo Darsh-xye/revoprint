@@ -89,6 +89,33 @@ Full tables are in [results/RESULTS.md](results/RESULTS.md).
 | **Partial prints** | **Rotated prints** |
 | ![partial](results/robustness_partial.png) | ![rotation](results/robustness_rotation.png) |
 
+### Are the differences real?
+
+With error rates this low, "0.01% vs 0.01%" says very little, so I ran a proper statistical check on the score files ([results/ANALYSIS.md](results/ANALYSIS.md), produced by `python -m src.analyze`):
+
+- **95% confidence intervals** from 1,000 bootstrap resamples. Resampling should be done by finger, not by single comparison, because all comparisons that involve the same finger are correlated. The evaluation now saves which finger each comparison used so the analysis can do that; the numbers below are from before that change and resample single comparisons, so their intervals are probably a bit too narrow. They'll be replaced after the next Colab run.
+- **Paired tests.** Every system is scored on exactly the same comparisons, so each resample uses the same pairs for both systems and looks at the difference.
+- **d′ (decidability)**: how far apart the genuine and impostor score distributions are. Unlike the EER, it keeps telling systems apart when they make almost no mistakes.
+
+| | Raw CNN | BioHashing | RevoPrint |
+|---|---|---|---|
+| EER (95% CI) | 0.010% (0.000–0.028) | 0.010% (0.004–0.030) | 0.010% (0.000–0.021) |
+| d′ (95% CI) | 8.23 (8.20–8.26) | 9.49 (9.44–9.54) | 11.13 (11.08–11.18) |
+
+The EER differences aren't significant (p = 0.75 against BioHashing). So the honest claim is "protection costs no measurable accuracy", not "RevoPrint is more accurate". The d′ gap is significant (+1.64 over BioHashing, p < 0.001): RevoPrint keeps genuine and impostor scores much further apart, and that margin is what shows up on damaged prints.
+
+### Picking a threshold by cost
+
+No one deploys at the EER. The threshold should depend on what each mistake costs. Using a made-up but plausible scenario (1M logins a day, 0.1% impostors, a false accept costs 1,000 and a false reject costs 2; all of it is in `config.yaml`), the cheapest threshold for each system gives:
+
+| | Impostors let in per day | Real users rejected per day | Expected cost per day |
+|---|---|---|---|
+| Raw CNN | 0.02 | 101 | 217 |
+| BioHashing | 0.09 | 101 | 292 |
+| RevoPrint | 0.19 | 0 | 190 |
+
+RevoPrint has the lowest cost here and at every other false-accept cost I tried, from 1 to 100,000. The full walk-through, including that sensitivity sweep, is in the [findings notebook](notebooks/findings.ipynb).
+
 ### Limitations
 
 - **SOCOFing is easy.** The altered images are synthetic edits of the same scan as the enrolled image, which is why every method gets ~0.01% EER. Real repeated scans of a finger would give higher error rates. A dataset like FVC2004 would be a fairer test.
@@ -98,7 +125,7 @@ Full tables are in [results/RESULTS.md](results/RESULTS.md).
 
 ### Training (Google Colab, free T4)
 
-Open the notebook with the badge at the top and follow [COLAB_GUIDE.md](COLAB_GUIDE.md). You'll need a Kaggle API token saved as a Colab secret called `KAGGLE_API_TOKEN`. The whole run takes about an hour. Everything is saved to Google Drive each epoch, so if Colab disconnects you can just run all cells again and it picks up where it left off.
+Open the notebook with the badge at the top and follow [COLAB_GUIDE.md](COLAB_GUIDE.md). You'll need a Kaggle API token saved as a Colab secret called `KAGGLE_API_TOKEN`. The whole run takes about an hour, plus 40 minutes if you leave the ablation study switched on. Everything is saved to Google Drive each epoch, so if Colab disconnects you can just run all cells again and it picks up where it left off.
 
 ### Quick check on CPU
 
@@ -111,9 +138,32 @@ pip install -r requirements.txt
 python -m src.train_encoder --smoke-test
 python -m src.train_protection --smoke-test
 python -m src.evaluate --smoke-test
+python -m src.analyze --smoke-test
+python -m src.ablation --smoke-test
 ```
 ```bash
 python -m pytest -q
+```
+
+### Analysis on the real results (no GPU needed)
+
+The score files from the Colab run are committed in `results/scores/`, so the statistics can be redone on a laptop:
+
+```bash
+python -m src.analyze --results-dir results
+```
+```bash
+python scripts/make_findings.py
+```
+
+The first writes `results/ANALYSIS.md`, the second rebuilds and runs `notebooks/findings.ipynb`.
+
+### Ablation study and MLflow
+
+`python -m src.ablation` retrains the protector with parts switched off (plain key concatenation, no key mixing, no attacker during training) and compares them on accuracy, linkability and how well a fresh attacker can invert the templates. Protection training and the ablation runs are logged to MLflow:
+
+```bash
+mlflow ui --backend-store-uri sqlite:///runs/default/mlflow.db
 ```
 
 ### Demo
@@ -135,9 +185,15 @@ src/
   train_encoder.py       stage 1
   train_protection.py    stage 2
   evaluate.py            all metrics, plots, RESULTS.md
+  stats.py               bootstrap CIs, paired tests, d′
+  cost.py                cost model for choosing a threshold
+  analyze.py             statistics, cost and error analysis -> ANALYSIS.md
+  ablation.py            ablation study
+  tracking.py            optional MLflow logging
   export_demo.py         small CPU checkpoints for the demo
 app/                     Streamlit demo
-notebooks/               Colab notebook (generated by scripts/make_notebook.py)
+notebooks/               Colab training notebook + findings notebook (both generated by scripts/)
+results/                 metrics, plots, score files from the Colab run
 tests/                   pytest
 config.yaml              all hyperparameters
 ```

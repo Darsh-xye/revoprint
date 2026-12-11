@@ -32,6 +32,10 @@ Roughly:
 - setup and dataset download: ~5 min
 - encoder training: ~20–40 min
 - protection training and evaluation: ~15–25 min
+- statistical analysis: ~5 min
+- ablation study: ~40 min (optional: set `RUN_ABLATION = False` in step 12 to skip it)
+
+**Already ran it once?** Just Run all again. Training is skipped because it's already done. Evaluation runs again (~20 min) because it now saves extra files the analysis needs, and then the analysis and ablation steps run.
 
 If a cell fails, the error says what to do. The common ones:
 
@@ -54,6 +58,10 @@ In Google Drive under `My Drive/revoprint_runs/`:
 | Path | What |
 |---|---|
 | `results/RESULTS.md` | result tables |
+| `results/ANALYSIS.md` | confidence intervals, significance tests, cost and error analysis |
+| `results/ablation/ABLATION.md` | ablation study table |
+| `results/scores/` | raw similarity scores (the analysis is computed from these) |
+| `mlflow.db` | MLflow log of the training runs |
 | `results/*.png` | plots |
 | `demo_checkpoints/` | the 3 files the demo needs |
 | `revoprint_results.zip` | results + demo files in one zip |
@@ -64,7 +72,7 @@ Total Drive usage is about 600 MB.
 ## 8. Upload to GitHub
 
 1. Download `revoprint_results.zip` from Drive and unzip it.
-2. On GitHub, open the `results` folder → Add file → Upload files. Drag in the contents of the unzipped `results` folder and commit to `main`.
+2. On GitHub, open the `results` folder → Add file → Upload files. Drag in everything inside the unzipped `results` folder, subfolders included (`metrics`, `scores`, `analysis`, `ablation`), and commit to `main`. GitHub keeps the folder structure when you drag folders in.
 3. Open `checkpoints/demo` → Add file → Upload files. Add `encoder_fp16.pt`, `protector.pt` and `meta.json`, then commit.
 
 Then see [DEPLOY.md](DEPLOY.md) to put the demo online.

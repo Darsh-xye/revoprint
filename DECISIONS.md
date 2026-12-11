@@ -62,10 +62,46 @@ A key is a 63-bit seed from `secrets.randbits`. It's expanded by a seeded random
 
 **D_sys with a noise floor.** With few samples, the histogram estimator reports values around 0.1 even for identical distributions. So the number of bins adapts to the sample count, and the report also shows D_sys after shuffling the labels, which is what "perfectly unlinkable" looks like at that sample size.
 
+## Statistics
+
+**Why bother.** Every system lands at about 0.01% EER on SOCOFing, and with 9,869 genuine comparisons one mistake is already 0.01%. Saying one system "beats" another from those numbers alone would be reading noise. So `src/analyze.py` puts an interval on everything and tests the differences.
+
+**Bootstrap by finger, not by comparison.** A finger shows up in many genuine and impostor pairs, so the pairs aren't independent. Resampling single pairs would give intervals that are too narrow. Each resample draws test fingers with replacement and keeps all of their comparisons. A test checks that this gives wider intervals when the data really is clustered.
+
+**Paired tests.** All three systems are scored on the same comparisons, so the comparison uses the same resample for both systems and looks at the distribution of the difference. The p-value is the two-sided share of resamples where the difference crosses zero, with 1/n_boot as the smallest value it can report.
+
+**d′ alongside the EER.** d′ = |mean_g − mean_i| / sqrt((var_g + var_i) / 2). It's the standard decidability index from Daugman's iris work. It uses the whole score distribution, so it still separates systems that make almost no errors. It assumes roughly bell-shaped scores, which is fine for comparing systems but not something to read too much into on its own.
+
+**Speed.** The scores are sorted once. Each resample is then just a vector of counts (how many times each item was drawn), and the FAR/FRR curves come from weighted cumulative sums. That's about 6 ms per resample for 210k scores, so 1,000 resamples for every number takes under two minutes on a CPU.
+
+**Rule of three.** When a test set has zero errors, the 95% upper bound on the true error rate is about 3/n. The report states this, so a "0.000%" isn't read as "never fails".
+
+## Choosing a threshold
+
+The EER threshold treats both mistakes as equally bad, which they never are. `src/cost.py` computes the expected daily cost at every threshold from four numbers in `config.yaml`: logins per day, share of impostors, cost of a false accept, cost of a false reject. The numbers I picked (1M/day, 0.1%, 1,000, 2) are made up to be plausible for a consumer login, not taken from a real deployment, which is why the findings notebook sweeps the false-accept cost over five orders of magnitude instead of trusting one value.
+
+One thing that surprised me: for RevoPrint the cheapest threshold (0.668) is looser than its EER threshold (0.704), not stricter. There are 999 real users for every impostor, so even at 500 times the cost per mistake, false accepts don't automatically dominate. For the raw embeddings it goes the other way (0.805 vs 0.743). The answer depends on the shape of each score distribution, which is the whole point of computing it instead of assuming it.
+
+## Ablation study
+
+`src/ablation.py` retrains the protector with parts removed, to check that each one earns its place:
+
+| Variant | What changes |
+|---|---|
+| `concat` | key only appended to the input, no gating, no mixing (the first version I built) |
+| `film` | key gates the hidden units, no mixing |
+| `film_mix_no_adversary` | full architecture, but no attacker during training |
+| `full` | the main model |
+
+All four get the same shorter schedule (20 epochs) so they're comparable with each other, though not exactly with the 60-epoch main model. Each one is evaluated with the key stolen, for linkability, and against two fresh attackers (with and without the key). Variants checkpoint every epoch and finished ones are skipped, the same as the main training.
+
+**MLflow.** Protection training and the ablation runs log parameters and per-epoch metrics to a SQLite database next to the checkpoints (`<out_dir>/mlflow.db`). I used SQLite instead of MLflow's file store because newer MLflow versions refuse the file store. The run id is saved in the checkpoint, so a resumed run keeps logging into the same MLflow run. If MLflow isn't installed or fails to start, training carries on without it.
+
 ## Engineering
 
 - **Checkpoints are saved every epoch** by writing a temp file and renaming it, so a disconnect mid-write never breaks the last good checkpoint. A `done.json` marks a finished stage, and re-running it does nothing unless you pass `--force`.
-- **Results go straight to Google Drive.** The notebook skips evaluation stages that already have their metrics file.
+- **Results go straight to Google Drive.** The notebook skips evaluation stages that already have their metrics file. Metrics files carry a schema number; when the evaluation starts saving something new (like the per-comparison metadata the error analysis needs), bumping it makes the notebook redo evaluation without retraining anything.
+- **Score files are committed** (`results/scores/`, ~3 MB): one similarity score per comparison for the three main systems, plus which images each comparison used. Every number in `ANALYSIS.md` and the findings notebook can be recomputed from them without a GPU.
 - **The demo encoder is saved in fp16 (~22 MB)** so it fits under GitHub's 25 MB web upload limit. `app/requirements.txt` installs CPU-only PyTorch for Streamlit Cloud.
 - **The demo ships synthetic sample images.** SOCOFing is for non-commercial research and shouldn't be re-uploaded publicly.
 - **The Kaggle token is only read from the environment** (Colab secret) and passed to the Kaggle CLI subprocess. It's never printed or written to disk. An old-style `kaggle.json` pasted into the secret also works.

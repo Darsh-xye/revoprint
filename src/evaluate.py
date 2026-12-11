@@ -37,6 +37,10 @@ from .train_protection import attacker_view, build_attacker, get_embedding_cache
 from .utils import Timer, base_arg_parser, config_from_args, get_device, read_json, set_seed, write_json
 from .verification import Pairs, cosine_scores, make_pairs, protected_scores, split_scores
 
+# Bumped when a stage starts saving new files; the Colab notebook re-runs
+# stages whose metrics file has an older schema.
+SCHEMA = 2
+
 ALL_STAGES = ["raw", "biohash", "neural", "revocability", "unlinkability", "irreversibility",
               "robustness", "report"]
 
@@ -98,8 +102,43 @@ class EvalContext:
 
     @cached_property
     def pairs(self) -> Pairs:
-        return make_pairs(self.probe_labels, self.test.num_classes, self.ev["max_impostors"],
-                          self.cfg["seed"])
+        pairs = make_pairs(self.probe_labels, self.test.num_classes, self.ev["max_impostors"],
+                           self.cfg["seed"])
+        self.save_pair_metadata(pairs)
+        return pairs
+
+    def save_pair_metadata(self, pairs: Pairs) -> None:
+        """Which images and fingers every score belongs to (for error analysis).
+
+        scores/pairs.npz has one row per comparison, in the same order as the
+        genuine-then-impostor scores of every scores/*.npz file.
+        test_images.csv describes every test image.
+        """
+        import csv
+        enroll_idx, probe_idx = self.protocol
+        g, imp = pairs.genuine, ~pairs.genuine
+        order = torch.cat([torch.nonzero(g).flatten(), torch.nonzero(imp).flatten()])
+        np.savez_compressed(
+            self.results / "scores" / "pairs.npz",
+            probe_image=probe_idx[pairs.probe[order]].numpy(),
+            enroll_image=enroll_idx[pairs.enroll[order]].numpy(),
+            probe_identity=self.probe_labels[pairs.probe[order]].numpy(),
+            enroll_identity=pairs.enroll[order].numpy(),
+            genuine=pairs.genuine[order].numpy())
+        enrolled = set(enroll_idx.tolist())
+        with open(self.results / "test_images.csv", "w", newline="", encoding="utf-8") as f:
+            w = csv.writer(f)
+            w.writerow(["image", "file", "subject", "identity", "identity_id", "hand", "finger",
+                        "alteration", "level", "enrolled"])
+            for k, r in enumerate(self.test.records):
+                _, hand, finger = r.identity.split("_", 2)
+                w.writerow([k, Path(r.path).name, r.subject, r.identity,
+                            self.test.id_to_label[r.identity], hand, finger, r.alteration,
+                            r.level, int(k in enrolled)])
+        summary = {name: {"images": len(ds), "identities": ds.num_classes,
+                          "subjects": len({r.subject for r in ds.records})}
+                   for name, ds in self.splits.items()}
+        write_json(summary, self.results / "dataset_summary.json")
 
     # ---------------- keys ----------------
     @cached_property
@@ -156,7 +195,7 @@ class EvalContext:
         return d["genuine"], d["impostor"]
 
     def save_metrics(self, stage: str, metrics: Dict):
-        metrics = {"smoke_test": self.cfg.get("smoke_test", False), **metrics}
+        metrics = {"smoke_test": self.cfg.get("smoke_test", False), "schema": SCHEMA, **metrics}
         write_json(metrics, self.results / "metrics" / f"{stage}.json")
         print(f"[eval] {stage}: saved metrics")
 
@@ -376,7 +415,8 @@ def stage_robustness(ctx: EvalContext) -> Dict:
         for name, fn in (("raw", lambda: ctx.raw_scores(pe)),
                          ("biohash", lambda: ctx.biohash_scores("claimed", pe)),
                          ("neural", lambda: ctx.neural_scores("claimed", pe))):
-            row[name] = summarize(*split_scores(fn(), ctx.pairs))["eer"]
+            g, i = ctx.save_scores(f"robust_{kind}_{val}_{name}", fn())
+            row[name] = summarize(g, i)["eer"]
         rows.append(row)
         print(f"[eval] robustness {kind}={val}: raw {row['raw']:.4f} "
               f"biohash {row['biohash']:.4f} neural {row['neural']:.4f}")

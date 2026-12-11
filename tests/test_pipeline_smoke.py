@@ -4,7 +4,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src import evaluate, export_demo, train_encoder, train_protection
+from src import ablation, analyze, evaluate, export_demo, tracking, train_encoder, train_protection
 from src.utils import load_checkpoint, read_json
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -43,6 +43,24 @@ def test_full_pipeline_and_resume(smoke_cfg, tmp_path):
         assert (res / f).exists(), f
     rev = read_json(res / "metrics" / "revocability.json")
     assert 0 <= rev["neural"]["old_template_accept_rate"] <= 1
+    assert (res / "scores" / "pairs.npz").exists() and (res / "test_images.csv").exists()
+
+    # --- statistical analysis on the saved scores ---
+    a = analyze.run(cfg)
+    assert {"ci", "comparisons", "cost", "robustness"} <= set(a)
+    report = (res / "ANALYSIS.md").read_text()
+    for section in ("confidence intervals", "paired tests", "in practice", "Error analysis"):
+        assert section in report, section
+    for f in ("det_clean.png", "cost_clean.png", "analysis.json", "clean_by_level.csv"):
+        assert (res / "analysis" / f).exists(), f
+
+    # --- ablation (two variants), logged to MLflow when it's installed ---
+    ab = ablation.run(cfg, only=["concat", "full"])
+    assert set(ab) == {"concat", "full"}
+    assert (res / "ablation" / "ABLATION.md").exists()
+    assert (out / "ablation" / "full" / "final.pt").exists()
+    if tracking.mlflow is not None:
+        assert (out / "mlflow.db").exists()
 
     # --- export + demo logic on the exported CPU checkpoints ---
     demo_dir = tmp_path / "demo"

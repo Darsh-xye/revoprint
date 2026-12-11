@@ -24,7 +24,7 @@ md("""
 **Disconnected?** Just `Runtime > Run all` again. Every long step saves to Google Drive
 (`MyDrive/revoprint_runs/`) after each epoch and resumes where it stopped; finished steps are skipped.
 
-Expected time on a T4: about 1 to 1.5 hours in total.
+Expected time on a T4: about 1.5 to 2 hours in total (40 minutes of that is the optional ablation study).
 """)
 
 md("## 1. Check the GPU")
@@ -111,10 +111,18 @@ run(f"python -m src.train_encoder {ARGS}")
 md("## 7. Evaluate the encoder baseline (unprotected CNN embeddings)")
 code(r'''
 # Step 7 - helper that skips evaluation stages whose metrics already exist on Drive
+# (results from an older version of the code are redone: they lack the extra files the
+#  statistical analysis needs)
+import json
 FORCE_EVAL = False   # set True to recompute everything
+SCHEMA = 2
+
+def is_done(stage):
+    path = f"{RESULTS_DIR}/metrics/{stage}.json"
+    return os.path.exists(path) and json.load(open(path)).get("schema", 1) >= SCHEMA
 
 def evaluate(stages):
-    todo = [s for s in stages if FORCE_EVAL or not os.path.exists(f"{RESULTS_DIR}/metrics/{s}.json")]
+    todo = [s for s in stages if FORCE_EVAL or not is_done(s)]
     if not todo:
         print("Already done:", stages)
         return
@@ -150,9 +158,35 @@ from IPython.display import Markdown, display
 display(Markdown(open(f"{RESULTS_DIR}/RESULTS.md").read()))
 ''')
 
-md("## 11. Export demo checkpoints, copy results, and create `revoprint_results.zip` in Drive")
+md("""
+## 11. Statistical analysis
+Bootstrap confidence intervals, paired significance tests, a cost-based threshold analysis and
+an error breakdown by alteration type. Writes `ANALYSIS.md`. About 5 minutes.
+""")
 code(r'''
-# Step 11 - small CPU checkpoints for the Streamlit demo + one zip with everything to upload to GitHub
+# Step 11 - statistics on the saved score files (CPU only, always regenerated)
+run(f"python -m src.analyze {ARGS}")
+display(Markdown(open(f"{RESULTS_DIR}/ANALYSIS.md").read()))
+''')
+
+md("""
+## 12. Ablation study (optional, about 40 minutes)
+Retrains the protector four times with parts switched off (no key gating, no key mixing, no attacker)
+and compares them. Every variant checkpoints each epoch and finished variants are skipped, so a
+disconnect only costs the epoch in progress. Runs are also logged to MLflow in `revoprint_runs/mlflow.db`.
+Set `RUN_ABLATION = False` to skip it.
+""")
+code(r'''
+# Step 12 - ablation study
+RUN_ABLATION = True
+if RUN_ABLATION:
+    run(f"python -m src.ablation {ARGS}")
+    display(Markdown(open(f"{RESULTS_DIR}/ablation/ABLATION.md").read()))
+''')
+
+md("## 13. Export demo checkpoints, copy results, and create `revoprint_results.zip` in Drive")
+code(r'''
+# Step 13 - small CPU checkpoints for the Streamlit demo + one zip with everything to upload to GitHub
 DEMO_DIR = f"{RUN_DIR}/demo_checkpoints"
 run(f"python -m src.export_demo {ARGS} --demo-dir {DEMO_DIR}")
 
@@ -160,12 +194,13 @@ run(f"python -m src.export_demo {ARGS} --demo-dir {DEMO_DIR}")
 shutil.copytree(RESULTS_DIR, "results", dirs_exist_ok=True)
 shutil.copytree(DEMO_DIR, "checkpoints/demo", dirs_exist_ok=True)
 
-# zip = results/ (without the raw score files) + checkpoints/demo/
+# zip = results/ + checkpoints/demo/. The robustness score files are left out (large, and the
+# numbers from them are already in ANALYSIS.md).
 import zipfile
 zip_path = f"{RUN_DIR}/revoprint_results.zip"
 with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
     for f in glob.glob(f"{RESULTS_DIR}/**/*", recursive=True):
-        if os.path.isfile(f) and "/scores/" not in f:
+        if os.path.isfile(f) and not os.path.basename(f).startswith("robust_"):
             z.write(f, os.path.join("results", os.path.relpath(f, RESULTS_DIR)))
     for f in glob.glob(f"{DEMO_DIR}/*"):
         z.write(f, os.path.join("checkpoints", "demo", os.path.basename(f)))
@@ -175,7 +210,7 @@ print("Next: follow COLAB_GUIDE.md 'Upload the results to GitHub'.")
 
 md("""
 ### Done
-* Results: `MyDrive/revoprint_runs/results/` (open `RESULTS.md`)
+* Results: `MyDrive/revoprint_runs/results/` (open `RESULTS.md`, `ANALYSIS.md` and `ablation/ABLATION.md`)
 * Everything to upload to GitHub: `MyDrive/revoprint_runs/revoprint_results.zip`
 * Full training checkpoints: `MyDrive/revoprint_runs/encoder/` and `.../protection/`
 """)

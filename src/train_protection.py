@@ -32,13 +32,20 @@ from .losses import (attacker_loss, geometry_loss, irreversibility_loss, matchin
 from .metrics import summarize
 from .protection import Attacker, NeuralProtector, keys_from_seeds, random_keys
 from .train_encoder import embed_images, encoder_dir, load_trained_encoder
+from . import tracking
 from .utils import (Timer, atomic_torch_save, base_arg_parser, config_from_args, get_device,
                     load_checkpoint, read_json, set_seed, write_json)
 from .verification import make_pairs, protected_scores, split_scores
 
 
 def protection_dir(cfg: dict) -> Path:
-    return Path(cfg["paths"]["out_dir"]) / "protection"
+    """Where the protector is trained. Ablation variants set protection.run_name."""
+    return Path(cfg["paths"]["out_dir"]) / cfg["protection"].get("run_name", "protection")
+
+
+def embedding_cache_path(cfg: dict) -> Path:
+    # shared by every protector run (main model and ablation variants)
+    return Path(cfg["paths"]["out_dir"]) / "protection" / "emb_cache.pt"
 
 
 def build_protector(cfg: dict, emb_dim: int) -> NeuralProtector:
@@ -84,7 +91,8 @@ def get_embedding_cache(cfg: dict, device, splits: Dict[str, FingerprintSet] | N
 
     Cached on disk; invalidated automatically if the encoder checkpoint changes.
     """
-    path = protection_dir(cfg) / "emb_cache.pt"
+    path = embedding_cache_path(cfg)
+    path.parent.mkdir(parents=True, exist_ok=True)
     enc_ckpt = load_checkpoint(encoder_dir(cfg) / "best.pt")
     enc_tag = (enc_ckpt or {}).get("epoch"), (enc_ckpt or {}).get("val_eer")
     cache = load_checkpoint(path)
@@ -186,67 +194,73 @@ def train(cfg: dict, force: bool = False) -> Dict:
     kgen = torch.Generator().manual_seed(cfg["seed"] + 1000 + start_epoch)
     print(f"[protection] device={device} train vectors={len(emb_all)} dim={emb_dim}")
 
-    for epoch in range(start_epoch, p["epochs"]):
-        t0 = time.time()
-        ramp = 1.0 if p["adv_warmup_epochs"] <= 0 else min(1.0, epoch / p["adv_warmup_epochs"])
-        sums = {"match": 0.0, "geom": 0.0, "unlink": 0.0, "irrev": 0.0, "attacker": 0.0}
-        for _ in range(p["steps_per_epoch"]):
-            idx = sampler.sample()
-            e, y = emb_all[idx].float().to(device), lab_all[idx].to(device)
-            k1, k2 = random_keys(2, p["key_dim"], generator=kgen).to(device)
+    run_id = (resume or {}).get("mlflow_run_id")
+    with tracking.run(cfg, "revoprint-protection", p.get("run_name", "protection"), run_id) as tr:
+        tr.log_params({"protection": p, "seed": cfg["seed"], "smoke_test": cfg.get("smoke_test", False)})
+        for epoch in range(start_epoch, p["epochs"]):
+            t0 = time.time()
+            ramp = 1.0 if p["adv_warmup_epochs"] <= 0 else min(1.0, epoch / p["adv_warmup_epochs"])
+            sums = {"match": 0.0, "geom": 0.0, "unlink": 0.0, "irrev": 0.0, "attacker": 0.0}
+            for _ in range(p["steps_per_epoch"]):
+                idx = sampler.sample()
+                e, y = emb_all[idx].float().to(device), lab_all[idx].to(device)
+                k1, k2 = random_keys(2, p["key_dim"], generator=kgen).to(device)
 
-            # ---- attacker step(s): learn to invert the (frozen) templates ----
-            n = e.shape[0]
-            k_both = torch.cat([k1.expand(n, -1), k2.expand(n, -1)])
-            with torch.no_grad():
-                t_det = torch.cat([protector(e, k1), protector(e, k2)])
-            for _ in range(p["attacker_steps"]):
-                kb = k_both if att_key else None
-                loss_a = attacker_loss(attacker(attacker_view(protector, t_det, kb), kb),
-                                       torch.cat([e, e]))
-                opt_a.zero_grad(set_to_none=True)
-                loss_a.backward()
-                opt_a.step()
+                # ---- attacker step(s): learn to invert the (frozen) templates ----
+                n = e.shape[0]
+                k_both = torch.cat([k1.expand(n, -1), k2.expand(n, -1)])
+                with torch.no_grad():
+                    t_det = torch.cat([protector(e, k1), protector(e, k2)])
+                for _ in range(p["attacker_steps"]):
+                    kb = k_both if att_key else None
+                    loss_a = attacker_loss(attacker(attacker_view(protector, t_det, kb), kb),
+                                           torch.cat([e, e]))
+                    opt_a.zero_grad(set_to_none=True)
+                    loss_a.backward()
+                    opt_a.step()
 
-            # ---- protector step: accurate, key-dependent, hard to invert ----
-            t1, t2 = protector(e, k1), protector(e, k2)
-            l_match = 0.5 * (matching_loss(t1, y, p["margin_pos"], p["margin_neg"]) +
-                             matching_loss(t2, y, p["margin_pos"], p["margin_neg"]))
-            l_geom = 0.5 * (geometry_loss(t1, e) + geometry_loss(t2, e))
-            l_unlink = unlinkability_loss(t1, t2, y)
-            ka1 = k1.expand(n, -1) if att_key else None
-            ka2 = k2.expand(n, -1) if att_key else None
-            a1 = attacker(attacker_view(protector, t1, ka1), ka1)
-            a2 = attacker(attacker_view(protector, t2, ka2), ka2)
-            l_irrev = 0.5 * (irreversibility_loss(a1, e) + irreversibility_loss(a2, e))
-            loss = (p["w_match"] * l_match + p["w_geometry"] * l_geom + p["w_unlink"] * l_unlink
-                    + p["w_irrev"] * ramp * l_irrev)
-            opt_p.zero_grad(set_to_none=True)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(protector.parameters(), 5.0)
-            opt_p.step()
-            sched_p.step()
-            for k, v in zip(sums, (l_match, l_geom, l_unlink, l_irrev, loss_a)):
-                sums[k] += v.item()
+                # ---- protector step: accurate, key-dependent, hard to invert ----
+                t1, t2 = protector(e, k1), protector(e, k2)
+                l_match = 0.5 * (matching_loss(t1, y, p["margin_pos"], p["margin_neg"]) +
+                                 matching_loss(t2, y, p["margin_pos"], p["margin_neg"]))
+                l_geom = 0.5 * (geometry_loss(t1, e) + geometry_loss(t2, e))
+                l_unlink = unlinkability_loss(t1, t2, y)
+                ka1 = k1.expand(n, -1) if att_key else None
+                ka2 = k2.expand(n, -1) if att_key else None
+                a1 = attacker(attacker_view(protector, t1, ka1), ka1)
+                a2 = attacker(attacker_view(protector, t2, ka2), ka2)
+                l_irrev = 0.5 * (irreversibility_loss(a1, e) + irreversibility_loss(a2, e))
+                loss = (p["w_match"] * l_match + p["w_geometry"] * l_geom + p["w_unlink"] * l_unlink
+                        + p["w_irrev"] * ramp * l_irrev)
+                opt_p.zero_grad(set_to_none=True)
+                loss.backward()
+                torch.nn.utils.clip_grad_norm_(protector.parameters(), 5.0)
+                opt_p.step()
+                sched_p.step()
+                for k, v in zip(sums, (l_match, l_geom, l_unlink, l_irrev, loss_a)):
+                    sums[k] += v.item()
 
-        entry = {"epoch": epoch + 1, "time_s": time.time() - t0,
-                 **{f"loss_{k}": v / p["steps_per_epoch"] for k, v in sums.items()},
-                 **validate(protector, attacker, cache, cfg, device)}
-        history.append(entry)
-        print(f"[protection] epoch {epoch + 1}/{p['epochs']} val EER {entry['val_eer']:.4f} "
-              f"cross-key {entry['val_crosskey_mated_mean']:+.3f} "
-              f"attacker cos {entry['val_attacker_cos']:+.3f} "
-              f"(match {entry['loss_match']:.3f} unlink {entry['loss_unlink']:.3f} "
-              f"irrev {entry['loss_irrev']:.3f}) {entry['time_s']:.0f}s", flush=True)
-        atomic_torch_save({"protector": protector.state_dict(), "attacker": attacker.state_dict(),
-                           "opt_p": opt_p.state_dict(), "opt_a": opt_a.state_dict(),
-                           "sched_p": sched_p.state_dict(), "protector_cfg": protector.config(),
-                           "epoch": epoch, "history": history}, out / "last.pt")
+            entry = {"epoch": epoch + 1, "time_s": time.time() - t0,
+                     **{f"loss_{k}": v / p["steps_per_epoch"] for k, v in sums.items()},
+                     **validate(protector, attacker, cache, cfg, device)}
+            history.append(entry)
+            tr.log_metrics(entry, step=epoch + 1)
+            print(f"[protection] epoch {epoch + 1}/{p['epochs']} val EER {entry['val_eer']:.4f} "
+                  f"cross-key {entry['val_crosskey_mated_mean']:+.3f} "
+                  f"attacker cos {entry['val_attacker_cos']:+.3f} "
+                  f"(match {entry['loss_match']:.3f} unlink {entry['loss_unlink']:.3f} "
+                  f"irrev {entry['loss_irrev']:.3f}) {entry['time_s']:.0f}s", flush=True)
+            atomic_torch_save({"protector": protector.state_dict(), "attacker": attacker.state_dict(),
+                               "opt_p": opt_p.state_dict(), "opt_a": opt_a.state_dict(),
+                               "sched_p": sched_p.state_dict(), "protector_cfg": protector.config(),
+                               "epoch": epoch, "history": history, "mlflow_run_id": tr.run_id},
+                              out / "last.pt")
 
-    atomic_torch_save({"protector": protector.state_dict(), "protector_cfg": protector.config(),
-                       "attacker": attacker.state_dict()}, out / "final.pt")
-    summary = {"final": history[-1] if history else {}, "history": history}
-    write_json(summary, out / "done.json")
+        atomic_torch_save({"protector": protector.state_dict(), "protector_cfg": protector.config(),
+                           "attacker": attacker.state_dict()}, out / "final.pt")
+        summary = {"final": history[-1] if history else {}, "history": history}
+        write_json(summary, out / "done.json")
+        tr.log_artifact(out / "done.json")
     return summary
 
 

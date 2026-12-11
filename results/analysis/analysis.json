@@ -1,0 +1,236 @@
+{
+  "n_boot": 1000,
+  "clustered": false,
+  "ci": {
+    "raw": {
+      "label": "Raw CNN",
+      "n_genuine": 9869,
+      "n_impostor": 200000,
+      "eer": {
+        "value": 0.00010132738879320424,
+        "low": 0.0,
+        "high": 0.000275
+      },
+      "frr@far=1e-3": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "frr@far=1e-4": {
+        "value": 0.00010132738879320424,
+        "low": 0.0,
+        "high": 0.00030398216637961273
+      },
+      "dprime": {
+        "value": 8.228198248387132,
+        "low": 8.20007302402375,
+        "high": 8.257100261391033
+      }
+    },
+    "biohash_stolen": {
+      "label": "BioHashing",
+      "n_genuine": 9869,
+      "n_impostor": 200000,
+      "eer": {
+        "value": 0.00010132738879320424,
+        "low": 4e-05,
+        "high": 0.00030398216637961273
+      },
+      "frr@far=1e-3": {
+        "value": 0.00010132738879320424,
+        "low": 0.0,
+        "high": 0.00030398216637961273
+      },
+      "frr@far=1e-4": {
+        "value": 0.00010132738879320424,
+        "low": 0.0,
+        "high": 0.00040530955517281697
+      },
+      "dprime": {
+        "value": 9.491124888137524,
+        "low": 9.444500207147984,
+        "high": 9.539761205855463
+      }
+    },
+    "neural_stolen": {
+      "label": "RevoPrint",
+      "n_genuine": 9869,
+      "n_impostor": 200000,
+      "eer": {
+        "value": 0.00010132738879320424,
+        "low": 0.0,
+        "high": 0.000205
+      },
+      "frr@far=1e-3": {
+        "value": 0.0,
+        "low": 0.0,
+        "high": 0.0
+      },
+      "frr@far=1e-4": {
+        "value": 0.00010132738879320424,
+        "low": 0.0,
+        "high": 0.00030398216637961273
+      },
+      "dprime": {
+        "value": 11.129782106598057,
+        "low": 11.081314237930549,
+        "high": 11.178025764821609
+      }
+    }
+  },
+  "comparisons": {
+    "neural_vs_biohash_stolen_eer": {
+      "diff_value": 0.0,
+      "diff_low": -0.00013898216637961273,
+      "diff_high": 0.0,
+      "p_value": 0.754
+    },
+    "neural_vs_biohash_stolen_dprime": {
+      "diff_value": 1.6386572184605335,
+      "diff_low": 1.5942931371800644,
+      "diff_high": 1.6834799843248591,
+      "p_value": 0.001
+    },
+    "neural_vs_raw_eer": {
+      "diff_value": 0.0,
+      "diff_low": -7.999999999999999e-05,
+      "diff_high": 0.0,
+      "p_value": 1.0
+    },
+    "neural_vs_raw_dprime": {
+      "diff_value": 2.901583858210925,
+      "diff_low": 2.87517012613506,
+      "diff_high": 2.9281792798936537,
+      "p_value": 0.001
+    }
+  },
+  "scenario": {
+    "daily_attempts": 1000000,
+    "impostor_share": 0.001,
+    "cost_false_accept": 1000,
+    "cost_false_reject": 2,
+    "impostors_per_day": 1000.0,
+    "genuine_per_day": 999000.0
+  },
+  "cost": {
+    "clean": {
+      "raw": [
+        {
+          "operating_point": "EER",
+          "threshold": 0.7433182597160339,
+          "far": 0.0001,
+          "frr": 0.00010132738879320424,
+          "false_accepts_per_day": 0.1,
+          "false_rejects_per_day": 101.22606140441104,
+          "cost_per_day": 302.4521228088221,
+          "eer": 0.00010132738879320424
+        },
+        {
+          "operating_point": "FAR <= 0.001",
+          "threshold": 0.6245285868644714,
+          "far": 0.001,
+          "frr": 0.0,
+          "false_accepts_per_day": 1.0,
+          "false_rejects_per_day": 0.0,
+          "cost_per_day": 1000.0
+        },
+        {
+          "operating_point": "FAR <= 0.0001",
+          "threshold": 0.7433182597160339,
+          "far": 0.0001,
+          "frr": 0.00010132738879320424,
+          "false_accepts_per_day": 0.1,
+          "false_rejects_per_day": 101.22606140441104,
+          "cost_per_day": 302.4521228088221
+        },
+        {
+          "operating_point": "minimum cost",
+          "threshold": 0.8045433163642883,
+          "far": 1.5e-05,
+          "frr": 0.00010132738879320424,
+          "false_accepts_per_day": 0.015000000000000001,
+          "false_rejects_per_day": 101.22606140441104,
+          "cost_per_day": 217.45212280882208
+        }
+      ],
+      "biohash_stolen": [
+        {
+          "operating_point": "EER",
+          "threshold": 0.78515625,
+          "far": 0.00011,
+          "frr": 0.00010132738879320424,
+          "false_accepts_per_day": 0.11,
+          "false_rejects_per_day": 101.22606140441104,
+          "cost_per_day": 312.4521228088221,
+          "eer": 0.00010132738879320424
+        },
+        {
+          "operating_point": "FAR <= 0.001",
+          "threshold": 0.734375,
+          "far": 0.000845,
+          "frr": 0.00010132738879320424,
+          "false_accepts_per_day": 0.8450000000000001,
+          "false_rejects_per_day": 101.22606140441104,
+          "cost_per_day": 1047.4521228088222
+        },
+        {
+          "operating_point": "FAR <= 0.0001",
+          "threshold": 0.7890625,
+          "far": 9e-05,
+          "frr": 0.00010132738879320424,
+          "false_accepts_per_day": 0.09000000000000001,
+          "false_rejects_per_day": 101.22606140441104,
+          "cost_per_day": 292.4521228088221
+        },
+        {
+          "operating_point": "minimum cost",
+          "threshold": 0.7890625,
+          "far": 9e-05,
+          "frr": 0.00010132738879320424,
+          "false_accepts_per_day": 0.09000000000000001,
+          "false_rejects_per_day": 101.22606140441104,
+          "cost_per_day": 292.4521228088221
+        }
+      ],
+      "neural_stolen": [
+        {
+          "operating_point": "EER",
+          "threshold": 0.7043824791908264,
+          "far": 0.0001,
+          "frr": 0.00010132738879320424,
+          "false_accepts_per_day": 0.1,
+          "false_rejects_per_day": 101.22606140441104,
+          "cost_per_day": 302.4521228088221,
+          "eer": 0.00010132738879320424
+        },
+        {
+          "operating_point": "FAR <= 0.001",
+          "threshold": 0.5725003480911255,
+          "far": 0.001,
+          "frr": 0.0,
+          "false_accepts_per_day": 1.0,
+          "false_rejects_per_day": 0.0,
+          "cost_per_day": 1000.0
+        },
+        {
+          "operating_point": "FAR <= 0.0001",
+          "threshold": 0.7043824791908264,
+          "far": 0.0001,
+          "frr": 0.00010132738879320424,
+          "false_accepts_per_day": 0.1,
+          "false_rejects_per_day": 101.22606140441104,
+          "cost_per_day": 302.4521228088221
+        },
+        {
+          "operating_point": "minimum cost",
+          "threshold": 0.6680176258087158,
+          "far": 0.00019,
+          "frr": 0.0,
+          "false_accepts_per_day": 0.19,
+          "false_rejects_per_day": 0.0,
+          "cost_per_day": 190.0
+        }
+      ]
+    }
+  }
+}

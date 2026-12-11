@@ -94,3 +94,60 @@ def plot_bars(labels: Sequence[str], values: Sequence[float], colors: Sequence[s
     _style(ax, title, "", ylabel)
     ax.tick_params(axis="x", labelsize=7)
     _save(fig, path)
+
+
+def plot_det(curves: Dict[str, tuple], path, title="DET curve (lower left is better)") -> None:
+    """Detection error trade-off: FRR vs FAR on log axes. ``curves``: label -> (far, frr, color)."""
+    fig, ax = plt.subplots(figsize=(5.2, 4))
+    for label, (far, frr, color) in curves.items():
+        ax.plot(np.clip(far, 1e-6, 1), np.clip(frr, 1e-5, 1), color=color, linewidth=2, label=label)
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    ax.set_xlim(1e-5, 1)
+    ax.set_ylim(1e-4, 1)
+    _style(ax, title, "False accept rate", "False reject rate")
+    ax.legend(frameon=False, fontsize=8, labelcolor=TEXT)
+    _save(fig, path)
+
+
+def plot_cost(thr, cost, chosen: Dict[str, float], path, title: str, ylabel: str) -> None:
+    """Expected daily cost vs threshold, with chosen operating points marked."""
+    fig, ax = plt.subplots(figsize=(5.2, 3.6))
+    ax.plot(thr, cost, color=SERIES[2], linewidth=2)
+    ax.set_yscale("symlog", linthresh=max(float(np.min(cost[cost > 0])) if (cost > 0).any() else 1, 1))
+    for name, t in chosen.items():
+        ax.axvline(t, color=TEXT2, linestyle="--", linewidth=1)
+        ax.text(t, ax.get_ylim()[1], f" {name}", color=TEXT2, fontsize=7, va="top", rotation=90)
+    _style(ax, title, "Decision threshold", ylabel)
+    _save(fig, path)
+
+
+def plot_lines_ci(x: Sequence[float], series: Dict[str, tuple], path, title: str, xlabel: str,
+                  ylabel: str = "EER") -> None:
+    """Lines with 95% CI bands. ``series``: label -> (values, lows, highs, color)."""
+    fig, ax = plt.subplots(figsize=(5.2, 3.6))
+    for label, (y, lo, hi, color) in series.items():
+        ax.fill_between(x, lo, hi, color=color, alpha=0.15, linewidth=0)
+        ax.plot(x, y, color=color, linewidth=2, marker="o", markersize=6, label=label)
+    ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    _style(ax, title, xlabel, ylabel)
+    ax.legend(frameon=False, fontsize=8, labelcolor=TEXT)
+    _save(fig, path)
+
+
+def plot_grouped_bars(groups: Sequence[str], series: Dict[str, tuple], path, title: str,
+                      ylabel: str, percent: bool = False) -> None:
+    """Grouped bars. ``series``: label -> (values, color)."""
+    fig, ax = plt.subplots(figsize=(5.6, 3.6))
+    n = len(series)
+    width = 0.8 / max(n, 1)
+    xs = np.arange(len(groups))
+    for k, (label, (vals, color)) in enumerate(series.items()):
+        ax.bar(xs + (k - (n - 1) / 2) * width, vals, width * 0.9, color=color, label=label)
+    ax.set_xticks(xs, groups)
+    if percent:
+        ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
+    _style(ax, title, "", ylabel)
+    ax.tick_params(axis="x", labelsize=8)
+    ax.legend(frameon=False, fontsize=8, labelcolor=TEXT)
+    _save(fig, path)

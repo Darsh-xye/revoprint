@@ -14,7 +14,7 @@ results/smoke/
 results/sanity/
 results/sA/
 results/sB/
-results/scores/
+results/scores/robust_*
 # ---- secrets ----
 .env
 .env.*
