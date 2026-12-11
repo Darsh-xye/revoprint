@@ -2,7 +2,7 @@
 
 There are two ways to show the project:
 
-- **The web app** (FastAPI + SQLite + Docker): [jump to it](#the-web-app-and-api-docker). This is the main one.
+- **The web app** (FastAPI + SQLite + Docker): [on your computer](#the-web-app-and-api-docker), or online on [Azure](#online-on-azure-container-apps) or [Render](#online-free-on-render). This is the main one.
 - **The Streamlit demo**, with the login analytics dashboard: the sections right below. It runs on CPU, so the free Streamlit Community Cloud is enough.
 
 ## Before deploying
@@ -82,6 +82,37 @@ docker compose down -v     # stop and wipe the database
 Demo mode is on by default with compose (`REVOPRINT_DEMO=1`): it shows the Breach Lab and a live view of the database. That's what you want for showing the project. For a deployment with real users, set it to `0`, since the database view lists user IDs.
 
 If Docker Hub says "429 Too Many Requests" when pulling the base image, run `docker login` (free account) or wait a bit.
+
+### Online on Azure Container Apps
+
+Every push to `main` that touches the app makes GitHub Actions build the Docker image and publish it to GitHub's container registry as `ghcr.io/darsh-xye/revoprint-api:latest` ([workflow](.github/workflows/publish-image.yml)). Azure runs that same image.
+
+**One time:**
+
+1. Get Azure. Students: [Azure for Students](https://azure.microsoft.com/free/students/) gives $100 of credit with no credit card (sign up with your college email). Otherwise the normal free account.
+2. Install the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli).
+3. Make the image public, so Azure can pull it without a password: GitHub → your profile → **Packages** → `revoprint-api` → **Package settings** → **Change visibility** → **Public**. (Only needed once. If there's no package yet, run the "publish image" workflow from the repo's **Actions** tab first.)
+
+**Deploy:**
+
+```bash
+az login
+```
+```bash
+bash deploy/azure/deploy.sh
+```
+
+The first run takes about 5 minutes and ends with your link, `https://revoprint.<something>.centralindia.azurecontainerapps.io`. Run the same command again later to roll out a newer image. To turn on the admin routes, pass a key: `ADMIN_KEY=<your key> bash deploy/azure/deploy.sh` (it's stored as a Container Apps secret). A different region: `LOCATION=southindia bash deploy/azure/deploy.sh`.
+
+**What it costs:** Container Apps has a free monthly allowance per subscription (180,000 vCPU-seconds, 360,000 GiB-seconds, 2 million requests). The app uses 1 vCPU and 2 GiB and scales to zero when nobody's using it, so the allowance covers about 50 active hours a month. A demo link you send around stays well inside that. The first visit after a quiet spell takes 30–60 seconds while it wakes up.
+
+**Like Render's free tier, the database resets** whenever the app restarts or scales to zero. That's fine for a demo. For keeps you'd mount storage at `/data`, but SQLite doesn't do well on network file shares, so at that point Azure Database for PostgreSQL is the better move.
+
+**Delete everything** when you're done, so nothing can bill you:
+
+```bash
+bash deploy/azure/teardown.sh
+```
 
 ### Online, free, on Render
 
