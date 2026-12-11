@@ -10,7 +10,7 @@ The demo runs on CPU, so the free Streamlit Community Cloud is enough.
 - `protector.pt`
 - `meta.json`
 
-See step 8 of [COLAB_GUIDE.md](COLAB_GUIDE.md). Without them the app still loads, but it only shows a message saying the checkpoints are missing.
+They're already committed from the full SOCOFing run. If you retrain, replace them with the new ones (step 8 of [COLAB_GUIDE.md](COLAB_GUIDE.md)). Without them the app still loads, but it only shows a message saying the checkpoints are missing.
 
 ## Steps
 
@@ -27,14 +27,14 @@ Any later push to `main` redeploys the app automatically.
 
 ## Using it
 
-1. **Enroll**: enter a name in the sidebar, then upload a fingerprint or pick a sample.
-2. **Verify**: upload another scan of the same finger. It should be accepted.
+1. **Enroll**: enter a name in the sidebar, then upload a fingerprint or pick `synthetic_fingerA_1.png`.
+2. **Verify**: upload another scan of the same finger (or pick `synthetic_fingerA_2.png`). It should be accepted.
 3. **Simulate breach**: leak the database, then try replaying the leaked template. Before revocation, the replay works.
 4. **Revoke**: issues a new key and deletes the old template.
 5. **Re-enroll**: scan the same finger again. The leaked template no longer matches.
 6. **Verify again**: the real finger still works.
 
-The bundled samples are synthetic. The model was trained on real fingerprints, so real images (e.g. a real and an altered SOCOFing scan of the same finger) give more sensible scores.
+The bundled samples are two scans of one synthetic finger. They're enough for the enroll → leak → revoke → re-enroll story, but not for an impostor test: the model was trained on real prints and scores any two synthetic fingers as fairly similar (about 0.7 to 0.8, above the threshold). To see an impostor rejected, upload real prints of two different fingers, e.g. from the SOCOFing `Real/` folder. Details in `app/samples/README.md`.
 
 ## Problems
 

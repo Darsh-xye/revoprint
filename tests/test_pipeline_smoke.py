@@ -107,3 +107,27 @@ def test_notebook_is_valid_and_clean():
     src = "\n".join(c.source for c in nb.cells)
     assert "userdata.get" in src and "KAGGLE_API_TOKEN" in src
     assert "print(os.environ" not in src
+
+
+def test_demo_flow_with_committed_checkpoints():
+    """The demo story works on the real exported models and bundled samples."""
+    import cv2
+    import pytest
+
+    from app.demo_core import DemoState, load_models, missing_files
+    ckpt = ROOT / "checkpoints" / "demo"
+    if missing_files(ckpt):
+        pytest.skip("demo checkpoints not committed")
+    models = load_models(ckpt)
+    samples = sorted((ROOT / "app" / "samples").glob("*.png"))
+    assert len(samples) == 2          # one synthetic finger, two scans
+    a1, a2 = (cv2.imread(str(p), cv2.IMREAD_GRAYSCALE) for p in samples)
+    st = DemoState()
+    st.enroll(models, "alice", a1)
+    assert st.verify(models, "alice", a2)[1]          # same finger accepted
+    st.breach()
+    assert st.replay_leaked(models, "alice")[1]       # leak works before revocation
+    st.revoke("alice")
+    st.enroll(models, "alice", a2)
+    assert not st.replay_leaked(models, "alice")[1]   # ...and is useless after
+    assert st.verify(models, "alice", a1)[1]

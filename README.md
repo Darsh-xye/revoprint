@@ -200,7 +200,7 @@ mlflow ui --backend-store-uri sqlite:///runs/default/mlflow.db
 streamlit run app/streamlit_app.py
 ```
 
-The demo walks through enroll → verify → simulate a breach → revoke → re-enroll → verify. It runs on CPU and needs the exported model files in `checkpoints/demo/`. Deploying it for free on Streamlit Cloud is covered in [DEPLOY.md](DEPLOY.md).
+The demo walks through enroll → verify → simulate a breach → revoke → re-enroll → verify. It runs on CPU using the exported models in `checkpoints/demo/`. The bundled sample is one synthetic finger, which is enough for the revocation story; to see an impostor rejected, upload real prints (the model can't tell synthetic fingers apart, see `app/samples/README.md`). Deploying it for free on Streamlit Cloud is covered in [DEPLOY.md](DEPLOY.md).
 
 ## Project layout
 

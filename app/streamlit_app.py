@@ -56,6 +56,11 @@ if models.meta.get("smoke_test"):
     st.warning("These checkpoints come from a **smoke test** on synthetic data - "
                "results are not meaningful.")
 
+st.info("**About the sample images:** the bundled samples are two scans of one *synthetic* finger, "
+        "enough to walk through enroll → leak → revoke → re-enroll. The model was trained on real "
+        "prints and can't tell synthetic fingers apart, so to see an impostor rejected, upload two "
+        "real prints of different fingers (e.g. from the SOCOFing `Real/` folder).", icon="ℹ️")
+
 if "state" not in st.session_state:
     st.session_state.state = DemoState()
 state: DemoState = st.session_state.state
