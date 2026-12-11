@@ -50,3 +50,24 @@ The bundled samples are two scans of one synthetic finger. They're enough for th
 pip install -r requirements.txt
 streamlit run app/streamlit_app.py
 ```
+
+## The API (Docker)
+
+Locally:
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:8000/docs. The SQLite file lives in the `revoprint-data` volume, so users survive `docker compose down` / `up`. `docker compose down -v` wipes them. For the breach demo routes: `REVOPRINT_DEMO=1 docker compose up --build`.
+
+If Docker Hub says "429 Too Many Requests" when pulling the base image, log in with `docker login` (free account) or wait a bit.
+
+Free hosting on Render:
+
+1. render.com → New → Web Service → connect this GitHub repo.
+2. Runtime: Docker. Instance type: Free. Render reads the `Dockerfile` and sets `$PORT` itself.
+3. Deploy. The docs are at `https://<your-service>.onrender.com/docs`.
+
+Two things to know about the free tier: it sleeps after 15 minutes idle (first request then takes ~30 s), and it has no persistent disk, so the SQLite database resets on every redeploy or restart. That's fine for a demo; for keeps you'd add a paid disk mounted at `/data` or move to Postgres.
+

@@ -1,0 +1,10 @@
+# What the API container needs. CPU PyTorch keeps the image around 1 GB instead of 5+.
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch
+torchvision
+numpy
+opencv-python-headless
+PyYAML
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9

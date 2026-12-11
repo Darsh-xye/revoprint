@@ -137,6 +137,16 @@ All four get the same shorter schedule (20 epochs) so they're comparable with ea
 
 **MLflow.** Protection training and the ablation runs log parameters and per-epoch metrics to a SQLite database next to the checkpoints (`<out_dir>/mlflow.db`). I used SQLite instead of MLflow's file store because newer MLflow versions refuse the file store. The run id is saved in the checkpoint, so a resumed run keeps logging into the same MLflow run. If MLflow isn't installed or fails to start, training carries on without it.
 
+## The API
+
+- **The server never stores the key.** Enroll returns a `key_token` once and keeps only the protected template. If the database leaks, the attacker has templates but no keys; the evaluation's stolen-key setting covers the worse case where they get both. In a real product the token would sit in the phone's keystore or on a card, not with the person typing it.
+- **Lost token means revoke and re-enroll.** There's no recovery path on purpose: any way for the server to give the key back is a way for an attacker to get it.
+- **Revoke deletes the template and bumps `key_version`.** The tests check that a template copied before the revoke stops matching after the re-enroll, and that the old token stops working.
+- **SQLite, one connection per request, WAL mode.** Fine for one API process. More than that and I'd move to Postgres; the store is one small class, so swapping it is contained.
+- **Lockout after 5 failures in 15 minutes** counts failures since the last success, so a legitimate login resets it. Same idea as the 3-attempt limit in the login simulation, looser because an API client may retry.
+- **The breach routes (`/demo/*`) are off unless `REVOPRINT_DEMO=1`.** They dump every template, which is the point for a demo and a disaster anywhere else.
+- **CPU-only image.** `requirements-api.txt` pulls CPU PyTorch; one verify is a ResNet-18 forward pass on a 112×112 image, about 10 ms on 4 CPU threads here. The container runs as a non-root user and CI builds it and runs an enroll/verify against it on every push.
+
 ## Engineering
 
 - **Checkpoints are saved every epoch** by writing a temp file and renaming it, so a disconnect mid-write never breaks the last good checkpoint. A `done.json` marks a finished stage, and re-running it does nothing unless you pass `--force`.

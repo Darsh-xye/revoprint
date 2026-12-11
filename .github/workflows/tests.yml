@@ -20,3 +20,23 @@ jobs:
           pip install -r requirements.txt
       - name: Run tests
         run: python -m pytest -q
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the API image
+        run: docker build -t revoprint-api .
+      - name: Run it and try enroll / verify
+        run: |
+          docker run -d --name api -p 8000:8000 revoprint-api
+          for i in $(seq 1 60); do curl -sf localhost:8000/health && break; sleep 2; done
+          curl -sf localhost:8000/health
+          TOKEN=$(curl -sf -F image=@app/samples/synthetic_fingerA_1.png \
+                    localhost:8000/users/ci/enroll | python3 -c "import sys,json; print(json.load(sys.stdin)['key_token'])")
+          curl -sf -F image=@app/samples/synthetic_fingerA_2.png -F key_token=$TOKEN \
+            localhost:8000/users/ci/verify | tee out.json
+          python3 -c "import json; assert json.load(open('out.json'))['match'] is True"
+      - name: Container logs
+        if: always()
+        run: docker logs api || true

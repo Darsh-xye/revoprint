@@ -1,0 +1,16 @@
+# docker compose up --build      then open http://localhost:8000/docs
+services:
+  api:
+    build: .
+    image: revoprint-api
+    ports:
+      - "8000:8000"
+    environment:
+      # Set to "1" to get the /demo routes that simulate a stolen database.
+      REVOPRINT_DEMO: "${REVOPRINT_DEMO:-0}"
+    volumes:
+      - revoprint-data:/data     # the SQLite file lives here and survives restarts
+    restart: unless-stopped
+
+volumes:
+  revoprint-data:

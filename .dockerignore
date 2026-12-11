@@ -1,0 +1,16 @@
+.git
+.github
+data/
+runs/
+results/
+notebooks/
+scripts/
+tests/
+sql/
+**/__pycache__
+*.pyc
+*.zip
+*.db
+.env
+kaggle.json
+access_token
