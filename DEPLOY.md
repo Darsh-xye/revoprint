@@ -1,6 +1,9 @@
-# Deploying the demo
+# Deploying RevoPrint
 
-The demo runs on CPU, so the free Streamlit Community Cloud is enough.
+There are two ways to show the project:
+
+- **The web app** (FastAPI + SQLite + Docker): [jump to it](#the-web-app-and-api-docker). This is the main one.
+- **The Streamlit demo**, with the login analytics dashboard: the sections right below. It runs on CPU, so the free Streamlit Community Cloud is enough.
 
 ## Before deploying
 

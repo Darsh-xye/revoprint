@@ -2,8 +2,24 @@
 
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Darsh-xye/revoprint/blob/main/notebooks/train_colab.ipynb)
 [![tests](https://github.com/Darsh-xye/revoprint/actions/workflows/tests.yml/badge.svg)](https://github.com/Darsh-xye/revoprint/actions/workflows/tests.yml)
+![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB)
+![PyTorch](https://img.shields.io/badge/PyTorch-ResNet--18-EE4C2C)
+![FastAPI](https://img.shields.io/badge/FastAPI-SQLite-009688)
+![Docker](https://img.shields.io/badge/Docker-compose-2496ED)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Revocable fingerprint templates using a CNN encoder and a key-based protection network trained against an inversion attacker.
+**Revocable fingerprint templates.** A CNN turns a fingerprint into numbers, and a key-based network turns those into a template the server can store. The key stays with the user. If the database leaks, the user gets a new key, and every stolen template stops working.
+
+<p align="center"><img src="docs/images/revoke.png" width="720" alt="Breach Lab: the stolen template (old key) next to the new template (new key). The stolen copy now scores -0.03 against a threshold of 0.668 and is rejected."></p>
+
+| | |
+|---|---|
+| **Try it in a minute** | [Run the web app](#run-the-web-app) with one Docker command |
+| **Results** | [Summary below](#results) · [full tables](results/RESULTS.md) · [statistics](results/ANALYSIS.md) |
+| **Data science** | [Findings notebook](notebooks/findings.ipynb) · [fairness](results/FAIRNESS.md) · [calibration](results/CALIBRATION.md) · [A/B test](results/AB_TEST.md) · [ablation](results/ablation/ABLATION.md) |
+| **Design** | [Why it's built this way](DECISIONS.md), including what didn't work |
+| **Train it yourself** | [Colab notebook](https://colab.research.google.com/github/Darsh-xye/revoprint/blob/main/notebooks/train_colab.ipynb) · [step-by-step guide](COLAB_GUIDE.md) |
+| **Put it online** | [Deployment guide](DEPLOY.md) (Render, your own server, Streamlit Cloud) |
 
 ## Why
 
@@ -17,6 +33,75 @@ A good template should be:
 - **revocable**: a new key gives a new template, and the old one is useless
 - **unlinkable**: two templates of the same finger made with different keys can't be connected
 - **non-invertible**: you can't get the fingerprint features back from the template
+
+## Run the web app
+
+You need [Git](https://git-scm.com/downloads) and [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+```bash
+git clone https://github.com/Darsh-xye/revoprint.git
+```
+```bash
+cd revoprint
+```
+```bash
+docker compose up --build
+```
+
+The first build takes a few minutes. Then open **http://localhost:8000**. The trained model is already in the repo, so there's nothing to download or train.
+
+The page walks through the whole idea and explains its own stack as you click:
+
+1. **Try it**: enroll with a sample print, sign in, revoke. Under every result, *Behind the scenes* shows the HTTP request FastAPI handled, what the model did and the SQL that ran.
+2. **Breach Lab**: Alice enrolls, a hacker steals the database and replays her template (it works), Alice revokes, and the same stolen copy is rejected.
+3. **What's in the database**: the live SQLite tables. The `users` table has no column a key could go in.
+4. **How it's built**: page → FastAPI → model → SQLite, inside one Docker container.
+
+| Sign in, with what happened behind the scenes | A hacker steals the database |
+|---|---|
+| ![Sign-in result with score 0.978 and the request, model step and SQL behind it](docs/images/signin.png) | ![The stolen database has templates and zero keys; replaying the template gets in](docs/images/breach.png) |
+| **The live database** | **How it's built** |
+| ![SQLite users and attempts tables](docs/images/database.png) | ![Architecture: page, FastAPI, model and SQLite inside a Docker container](docs/images/architecture.png) |
+
+To stop it press Ctrl+C. `docker compose up` starts it again with your users kept; `docker compose down -v` wipes them. Hosting it online is in [DEPLOY.md](DEPLOY.md).
+
+### Why FastAPI, SQLite and Docker
+
+- **FastAPI turns the model into a service.** A trained model is just a file. FastAPI puts it behind web routes (enroll, verify, revoke) so any app can use it: a phone app, a door scanner, this page. It validates every upload, enforces API keys and rate limits, and generates the [API docs](http://localhost:8000/docs) itself.
+- **SQLite remembers who's enrolled.** Templates and a log of every attempt live in one file that survives restarts. The log drives the lockout after 5 failed tries and doubles as an audit trail. There's deliberately no place for keys: steal the file and you get templates you can't use. One service doesn't need a database server; past that I'd move to Postgres.
+- **Docker makes it run the same everywhere.** Python, PyTorch, the model and the code are packed into one image, so one command gives the same setup on any laptop or server. The database sits on a volume, so it survives restarts and upgrades. CI builds the image on every push and runs a real enroll and verify against it.
+
+### The API
+
+```bash
+# enroll (consent is required): returns a key_token, shown once
+curl -F image=@app/samples/synthetic_fingerA_1.png -F consent=true localhost:8000/v1/users/alice/enroll
+# sign in with a second print and the token
+curl -F image=@app/samples/synthetic_fingerA_2.png -F key_token=<token> localhost:8000/v1/users/alice/verify
+```
+
+| Route | Who | What it does |
+|---|---|---|
+| `POST /v1/users/{id}/enroll` | client | image + consent → template saved, `key_token` returned |
+| `POST /v1/users/{id}/verify` | client | image + key → `{match, score, threshold}` |
+| `POST /v1/users/{id}/revoke` | client | image + key must match; template deleted, re-enroll for a new key |
+| `POST /v1/users/{id}/delete` | client | image + key must match; template, account and attempt log erased |
+| `GET /v1/users/{id}` | client | status, key version, consent time, recent attempts |
+| `GET /v1/admin/users`, `/v1/admin/stats` | admin | list users, counts and accept rate |
+| `POST /v1/admin/users/{id}/revoke`, `DELETE /v1/admin/users/{id}` | admin | for users who lost their key |
+| `GET /metrics` | admin | Prometheus counters |
+| `/v1/demo/lab/...`, `/v1/demo/db` | `REVOPRINT_DEMO=1` | Breach Lab sandbox and the database view |
+
+What makes it more than a demo:
+
+- **API keys** for client apps (`X-API-Key`) and a separate admin key, both from `.env` (see `.env.example`).
+- **Revoke and delete need the finger and the key**, so nobody can lock someone else out.
+- **Consent recorded at enrollment**, full erasure on delete, attempt logs purged after 90 days.
+- **Image checks**: blank, tiny or ridge-less images get a 422 with a reason instead of a bad template.
+- **Abuse limits**: 60 requests a minute per IP, and 5 failed checks in 15 minutes lock the account.
+- **Operations**: JSON logs with request IDs (never keys or images), `/metrics`, schema migrations, and `python -m api.manage backup` for consistent backups of the live database.
+
+Without Docker: `pip install -r requirements-api.txt`, then `uvicorn api.main:app`. Interactive API docs are at http://localhost:8000/docs once it's running.
 
 ## How it works
 
@@ -169,7 +254,7 @@ The Streamlit app has a dashboard page for this, including a read-only SQL box t
 - **SOCOFing is easy.** The altered images are synthetic edits of the same scan as the enrolled image, which is why every method gets ~0.01% EER. Real repeated scans of a finger would give higher error rates. A dataset like FVC2004 would be a fairer test.
 - **A stolen key breaks it.** If an attacker gets the database and a user's key, they can rebuild that user's embedding (99.9% rank-1 in the test). This is the usual weakness of key-based schemes. Keys have to be stored apart from the templates (on the user's card or phone, or in a separate key vault), and a stolen key should be revoked. I also tried training directly against a key-holding attacker. It cost a lot of accuracy for little gain (see DECISIONS.md).
 
-## Running it
+## Running the ML pipeline
 
 ### Training (Google Colab, free T4)
 
@@ -222,7 +307,7 @@ These write `results/ANALYSIS.md`, `FAIRNESS.md`, `CALIBRATION.md` and `AB_TEST.
 mlflow ui --backend-store-uri sqlite:///runs/default/mlflow.db
 ```
 
-### Demo
+### Streamlit demo and login analytics
 
 ```bash
 streamlit run app/streamlit_app.py
@@ -230,56 +315,26 @@ streamlit run app/streamlit_app.py
 
 The demo walks through enroll → verify → simulate a breach → revoke → re-enroll → verify. A second page, **Login analytics**, shows the simulated login traffic, the A/B test result and a read-only SQL box. It runs on CPU using the exported models in `checkpoints/demo/`. The bundled sample is one synthetic finger, which is enough for the revocation story; to see an impostor rejected, upload real prints (the model can't tell synthetic fingers apart, see `app/samples/README.md`). Deploying it for free on Streamlit Cloud is covered in [DEPLOY.md](DEPLOY.md).
 
-### Web app and API (FastAPI + SQLite + Docker)
+## Tech stack
 
-The same models as a small service you can actually use: a web page for people, an HTTP API for apps, SQLite for storage. The server keeps only protected templates and a log of attempts. Each user's key is handed back at enrollment and never stored; the web page keeps it in the browser, the way a phone app would keep it in its keystore.
-
-```bash
-docker compose up --build
-```
-
-Then open http://localhost:8000 for the web page, or http://localhost:8000/docs for the API.
-
-The page is built to explain itself:
-
-1. **Try it**: enroll, sign in, revoke. Under every result a "Behind the scenes" box shows the HTTP request FastAPI handled, what the model did, and the SQL that ran on SQLite.
-2. **Breach Lab**: three steps on the real model. Alice enrolls; a hacker steals the database and replays her template (it works); Alice revokes and re-enrolls, and the same stolen template is rejected. Templates are drawn as 16×16 heatmaps, so you can see that the same finger with a new key gives completely different numbers.
-3. **What's in the database**: the live SQLite tables, refreshed after every action. The `users` table has no column a key could go in.
-4. **How it's built**: page → FastAPI → model → SQLite, all inside one Docker container, with a line on why each is there.
-
-```bash
-# enroll (consent is required): returns a key_token, shown once
-curl -F image=@app/samples/synthetic_fingerA_1.png -F consent=true localhost:8000/v1/users/alice/enroll
-# sign in with a second print and the token
-curl -F image=@app/samples/synthetic_fingerA_2.png -F key_token=<token> localhost:8000/v1/users/alice/verify
-```
-
-| Route | Who | What it does |
-|---|---|---|
-| `POST /v1/users/{id}/enroll` | client | image + consent → template saved, `key_token` returned |
-| `POST /v1/users/{id}/verify` | client | image + key → `{match, score, threshold}` |
-| `POST /v1/users/{id}/revoke` | client | image + key must match; template deleted, re-enroll for a new key |
-| `POST /v1/users/{id}/delete` | client | image + key must match; template, account and attempt log erased |
-| `GET /v1/users/{id}` | client | status, key version, consent time, recent attempts |
-| `GET /v1/admin/users`, `/v1/admin/stats` | admin | list users, counts and accept rate |
-| `POST /v1/admin/users/{id}/revoke`, `DELETE /v1/admin/users/{id}` | admin | for users who lost their key |
-| `GET /metrics` | admin | Prometheus counters |
-| `/v1/demo/lab/...`, `/v1/demo/db` | `REVOPRINT_DEMO=1` | Breach Lab sandbox and the database view |
-
-What makes it more than a demo:
-
-- **API keys** for client apps (`X-API-Key`) and a separate admin key, both from `.env` (see `.env.example`).
-- **Revoke and delete need the finger and the key**, so nobody can lock someone else out.
-- **Consent recorded at enrollment**, full erasure on delete, attempt logs purged after 90 days.
-- **Image checks**: blank, tiny or ridge-less images get a 422 with a reason instead of a bad template.
-- **Abuse limits**: 60 requests a minute per IP, and 5 failed checks in 15 minutes lock the account.
-- **Operations**: JSON logs with request IDs (never keys or images), `/metrics`, schema migrations, and `python -m api.manage backup` for consistent backups of the live database.
-
-Without Docker: `pip install -r requirements-api.txt` then `uvicorn api.main:app`. Hosting it is in [DEPLOY.md](DEPLOY.md#the-web-app-and-api-docker).
+| Part | Tools |
+|---|---|
+| Model | PyTorch, torchvision ResNet-18, ArcFace loss, OpenCV |
+| Analysis | NumPy, pandas, scikit-learn, matplotlib, MLflow |
+| Service | FastAPI, Uvicorn, SQLite, plain HTML/CSS/JS front end |
+| Packaging and CI | Docker, Docker Compose, GitHub Actions, pytest |
+| Demos | Streamlit, the FastAPI web page |
+| Training | Google Colab (free T4 GPU), Kaggle API for the dataset |
 
 ## Project layout
 
 ```
+api/                     FastAPI service
+  main.py                routes: enroll, verify, revoke, delete, admin, breach lab
+  store.py               SQLite storage, schema migrations, backups
+  security.py            API keys, rate limit
+  quality.py             fingerprint image checks
+  static/                the web page (HTML, CSS, JS)
 src/
   datasets.py            SOCOFing loading, split by person, GPU augmentations
   encoders/              encoder interface + ResNet-18
@@ -297,15 +352,33 @@ src/
   abtest.py              power analysis, A/A checks, A/B test with CUPED
   ablation.py            ablation study
   tracking.py            optional MLflow logging
-  export_demo.py         small CPU checkpoints for the demo
-api/                     FastAPI service, SQLite store, web page (api/static/), Dockerfile at the root
-app/                     Streamlit demo + login analytics dashboard (app/pages/)
-sql/                     SQL queries on the login database
-notebooks/               Colab training notebook + findings notebook (both generated by scripts/)
-results/                 metrics, plots, score files from the Colab run
-tests/                   pytest
+  export_demo.py         small CPU checkpoints for the demos
+app/                     Streamlit demo + login analytics dashboard
+checkpoints/demo/        trained model used by both demos (~40 MB)
+sql/                     SQL queries on the simulated login database
+notebooks/               Colab training notebook + findings notebook
+results/                 metrics, plots and score files from the Colab run
+tests/                   pytest (pipeline, statistics, API)
+docs/images/             screenshots for this README
+Dockerfile, docker-compose.yml, .env.example
 config.yaml              all hyperparameters
 ```
+
+## Documentation
+
+| File | What's in it |
+|---|---|
+| [DECISIONS.md](DECISIONS.md) | Why each design choice was made, including the versions that didn't work |
+| [COLAB_GUIDE.md](COLAB_GUIDE.md) | Training on Colab, step by step |
+| [DEPLOY.md](DEPLOY.md) | Running the web app with Docker, hosting it on Render or your own server, Streamlit Cloud |
+| [results/RESULTS.md](results/RESULTS.md) | Every metric from the evaluation |
+| [results/ANALYSIS.md](results/ANALYSIS.md) | Confidence intervals, paired tests, cost-based thresholds, error analysis |
+| [results/FAIRNESS.md](results/FAIRNESS.md) | Error rates by gender, hand and finger |
+| [results/CALIBRATION.md](results/CALIBRATION.md) | Scores as probabilities and likelihood ratios |
+| [results/AB_TEST.md](results/AB_TEST.md) | Simulated A/B test of two thresholds |
+| [results/ablation/ABLATION.md](results/ablation/ABLATION.md) | Which part of the protector does the work |
+| [notebooks/findings.ipynb](notebooks/findings.ipynb) | All of the above as one readable notebook |
+| [.env.example](.env.example) | Every setting of the web app |
 
 ## What I'd try next
 
@@ -316,8 +389,8 @@ config.yaml              all hyperparameters
 
 ## Dataset
 
-[SOCOFing](https://www.kaggle.com/datasets/ruizgara/socofing) (Shehu et al., 2018): 6,000 fingerprints from 600 people, plus altered versions. You download it yourself from Kaggle; it isn't included here. The demo's sample images are synthetic.
+[SOCOFing](https://www.kaggle.com/datasets/ruizgara/socofing) ([Shehu et al., 2018](https://arxiv.org/abs/1807.10609)): 6,000 fingerprints from 600 people, plus altered versions. It's for non-commercial research, so it isn't included here; the training notebook downloads it from Kaggle with your own token. The sample prints in the web app and the Streamlit demo are synthetic.
 
 ## License
 
-MIT
+[MIT](LICENSE)
