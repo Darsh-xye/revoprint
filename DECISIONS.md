@@ -139,13 +139,19 @@ All four get the same shorter schedule (20 epochs) so they're comparable with ea
 
 ## The API
 
-- **The server never stores the key.** Enroll returns a `key_token` once and keeps only the protected template. If the database leaks, the attacker has templates but no keys; the evaluation's stolen-key setting covers the worse case where they get both. In a real product the token would sit in the phone's keystore or on a card, not with the person typing it.
-- **Lost token means revoke and re-enroll.** There's no recovery path on purpose: any way for the server to give the key back is a way for an attacker to get it.
-- **Revoke deletes the template and bumps `key_version`.** The tests check that a template copied before the revoke stops matching after the re-enroll, and that the old token stops working.
-- **SQLite, one connection per request, WAL mode.** Fine for one API process. More than that and I'd move to Postgres; the store is one small class, so swapping it is contained.
-- **Lockout after 5 failures in 15 minutes** counts failures since the last success, so a legitimate login resets it. Same idea as the 3-attempt limit in the login simulation, looser because an API client may retry.
-- **The breach routes (`/demo/*`) are off unless `REVOPRINT_DEMO=1`.** They dump every template, which is the point for a demo and a disaster anywhere else.
-- **CPU-only image.** `requirements-api.txt` pulls CPU PyTorch; one verify is a ResNet-18 forward pass on a 112×112 image, about 10 ms on 4 CPU threads here. The container runs as a non-root user and CI builds it and runs an enroll/verify against it on every push.
+- **The server never stores the key.** Enroll returns a `key_token` once and keeps only the protected template. If the database leaks, the attacker has templates but no keys; the evaluation's stolen-key setting covers the worse case where they get both. The web page keeps the key in the browser's localStorage, standing in for a phone keystore or a smart card.
+- **Revoke and delete need finger + key.** Since the server can't check a key on its own (it doesn't have it), the only proof of identity is a successful match. Without this rule anyone who knew a user ID could revoke them. These checks count towards the lockout like a normal sign-in.
+- **Lost key → admin revoke.** There's no "recover my key" route on purpose: any way for the server to give the key back is a way for an attacker to get it. An admin revokes, the user enrolls again.
+- **Revoke deletes the template and bumps `key_version`.** Tests check that a template copied before the revoke stops matching after the re-enroll, and that the old key stops working.
+- **Consent and erasure.** Biometric data is special-category data under GDPR, and laws like Illinois' BIPA need written consent. Enroll refuses without `consent=true` and records when it was given; delete removes the template, the account row and the attempt log. Attempt logs older than 90 days are purged at startup.
+- **Image checks, not liveness.** `api/quality.py` rejects blank, tiny or ridge-less uploads so they don't become useless templates. Telling a real finger from a fake one needs the sensor, so that's out of scope.
+- **Two abuse limits.** 60 requests a minute per IP (in memory, so per process) and 5 failed checks in 15 minutes per account, counted since the last success. Behind a hosting proxy, uvicorn has to be told to trust `X-Forwarded-For` (`FORWARDED_ALLOW_IPS`), or every request looks like it came from the proxy.
+- **API keys compared in constant time** with `hmac.compare_digest`. An empty `REVOPRINT_API_KEYS` means open, which is right on localhost and logged as a warning at startup. The admin routes don't exist at all without an admin key.
+- **Logs never contain keys, images or scores.** One JSON line per request with a request ID, route, status and time. The user ID is in the path, which is fine for an audit trail.
+- **SQLite with versioned migrations.** `PRAGMA user_version` tracks the schema; a database from the first release (no consent column) upgrades in place, and a test covers that. `api.manage backup` uses SQLite's backup API, which is safe while the server is writing. Past one process I'd move to Postgres; the store is one small class.
+- **The breach routes (`/v1/demo/*`) are off unless `REVOPRINT_DEMO=1`.** They dump every template, which is the point for a demo and a disaster anywhere else.
+- **The web page is plain HTML/JS with no inline script**, so it can ship a strict Content-Security-Policy. User input is only ever set with `textContent`.
+- **CPU-only image, non-root user.** One check is a ResNet-18 forward pass, about 10 ms on 4 CPU threads here. CI builds the image and runs enroll, verify, metrics and a backup against it on every push.
 
 ## Engineering
 

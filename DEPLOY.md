@@ -51,23 +51,55 @@ pip install -r requirements.txt
 streamlit run app/streamlit_app.py
 ```
 
-## The API (Docker)
+## The web app and API (Docker)
 
-Locally:
+### On your computer
 
 ```bash
 docker compose up --build
 ```
 
-Open http://localhost:8000/docs. The SQLite file lives in the `revoprint-data` volume, so users survive `docker compose down` / `up`. `docker compose down -v` wipes them. For the breach demo routes: `REVOPRINT_DEMO=1 docker compose up --build`.
+Open http://localhost:8000 (web page) or http://localhost:8000/docs (API). With no `.env` file the API is open and the admin routes are off, which is fine on your own machine.
 
-If Docker Hub says "429 Too Many Requests" when pulling the base image, log in with `docker login` (free account) or wait a bit.
+To turn on keys, copy `.env.example` to `.env`, fill in `REVOPRINT_API_KEYS` and `REVOPRINT_ADMIN_KEY`, and run `docker compose up` again. Make a key with:
 
-Free hosting on Render:
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(24))"
+```
+
+Useful commands while it's running:
+
+```bash
+docker compose exec api python -m api.manage stats
+docker compose exec api python -m api.manage backup /data/backup.db
+docker compose down        # stop; users are kept in the revoprint-data volume
+docker compose down -v     # stop and wipe the database
+```
+
+For the breach demo routes, set `REVOPRINT_DEMO=1` in `.env`. Don't do that on anything public.
+
+If Docker Hub says "429 Too Many Requests" when pulling the base image, run `docker login` (free account) or wait a bit.
+
+### Online, free, on Render
 
 1. render.com → New → Web Service → connect this GitHub repo.
-2. Runtime: Docker. Instance type: Free. Render reads the `Dockerfile` and sets `$PORT` itself.
-3. Deploy. The docs are at `https://<your-service>.onrender.com/docs`.
+2. Runtime: Docker. Instance type: Free.
+3. Environment variables:
+   - `REVOPRINT_API_KEYS`: a key you make (the web page will ask for it)
+   - `REVOPRINT_ADMIN_KEY`: a different key
+   - `FORWARDED_ALLOW_IPS`: `*` (so the rate limit sees real visitor IPs, not Render's proxy)
+4. Deploy. You get `https://<name>.onrender.com` with HTTPS already set up.
 
-Two things to know about the free tier: it sleeps after 15 minutes idle (first request then takes ~30 s), and it has no persistent disk, so the SQLite database resets on every redeploy or restart. That's fine for a demo; for keeps you'd add a paid disk mounted at `/data` or move to Postgres.
+The free tier sleeps after 15 minutes idle (the first request then takes ~30 s) and has no persistent disk, so the database resets on every redeploy or restart. Fine for showing it to people; for keeps, add a paid disk mounted at `/data`.
 
+### On your own server
+
+Same `docker compose up -d --build`, with a `.env`. Put HTTPS in front with Caddy, which gets the certificate itself. A two-line `Caddyfile` does it:
+
+```
+your-domain.com {
+    reverse_proxy localhost:8000
+}
+```
+
+Then, in `.env`, set `FORWARDED_ALLOW_IPS=*` so the rate limit sees visitors' IPs rather than Caddy's, and in `docker-compose.yml` change the port line to `"127.0.0.1:8000:8000"` so only Caddy can reach the API. Trusting forwarded IPs is only safe when nothing else can reach port 8000.

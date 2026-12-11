@@ -1,4 +1,5 @@
-# docker compose up --build      then open http://localhost:8000/docs
+# docker compose up --build      then open http://localhost:8000
+# Settings come from a .env file next to this one (copy .env.example). All optional locally.
 services:
   api:
     build: .
@@ -6,8 +7,14 @@ services:
     ports:
       - "8000:8000"
     environment:
-      # Set to "1" to get the /demo routes that simulate a stolen database.
+      REVOPRINT_API_KEYS: "${REVOPRINT_API_KEYS:-}"
+      REVOPRINT_ADMIN_KEY: "${REVOPRINT_ADMIN_KEY:-}"
       REVOPRINT_DEMO: "${REVOPRINT_DEMO:-0}"
+      REVOPRINT_RATE_LIMIT: "${REVOPRINT_RATE_LIMIT:-60}"
+      REVOPRINT_CORS_ORIGINS: "${REVOPRINT_CORS_ORIGINS:-}"
+      REVOPRINT_LOG_RETENTION_DAYS: "${REVOPRINT_LOG_RETENTION_DAYS:-90}"
+      # Behind a reverse proxy, set to * so rate limits see real client IPs.
+      FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-127.0.0.1}"
     volumes:
       - revoprint-data:/data     # the SQLite file lives here and survives restarts
     restart: unless-stopped

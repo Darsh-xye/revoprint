@@ -20,6 +20,7 @@ results/scores/robust_*
 # ---- secrets ----
 .env
 .env.*
+!.env.example
 kaggle.json
 access_token
 *.token

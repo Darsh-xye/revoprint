@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RevoPrint</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <h1>RevoPrint</h1>
+      <p class="sub">Fingerprint sign-in where the server never holds your key. If the database leaks, you revoke and re-enroll, and the stolen copy stops working.</p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section id="apikey-box" class="card" hidden>
+      <label for="apikey">API key for this server</label>
+      <input id="apikey" type="password" autocomplete="off" placeholder="Ask whoever runs this server">
+    </section>
+
+    <section class="card">
+      <label for="uid">User ID</label>
+      <input id="uid" placeholder="e.g. alice" maxlength="64" autocomplete="username">
+      <p class="hint" id="key-status"></p>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" data-tab="enroll" aria-selected="true">Enroll</button>
+      <button role="tab" data-tab="verify" aria-selected="false">Sign in</button>
+      <button role="tab" data-tab="account" aria-selected="false">My account</button>
+    </nav>
+
+    <section class="card tab" id="tab-enroll">
+      <h2>Enroll a finger</h2>
+      <div class="drop">
+        <input type="file" id="enroll-img" accept="image/png,image/jpeg,image/bmp">
+        <img id="enroll-prev" alt="" hidden>
+      </div>
+      <label class="check"><input type="checkbox" id="consent"> I agree to my fingerprint being processed to create a protected template. The raw image is not stored.</label>
+      <label class="check"><input type="checkbox" id="remember" checked> Keep my key in this browser</label>
+      <button class="primary" id="enroll-btn">Enroll</button>
+    </section>
+
+    <section class="card tab" id="tab-verify" hidden>
+      <h2>Sign in</h2>
+      <div class="drop">
+        <input type="file" id="verify-img" accept="image/png,image/jpeg,image/bmp">
+        <img id="verify-prev" alt="" hidden>
+      </div>
+      <label for="verify-key">Key <span class="hint">(filled in if this browser has it)</span></label>
+      <input id="verify-key" placeholder="16 characters" autocomplete="off" spellcheck="false">
+      <button class="primary" id="verify-btn">Sign in</button>
+    </section>
+
+    <section class="card tab" id="tab-account" hidden>
+      <h2>My account</h2>
+      <p class="hint">Both actions need your finger and your current key, so nobody else can do them for you.</p>
+      <div class="drop">
+        <input type="file" id="acct-img" accept="image/png,image/jpeg,image/bmp">
+        <img id="acct-prev" alt="" hidden>
+      </div>
+      <label for="acct-key">Key</label>
+      <input id="acct-key" placeholder="16 characters" autocomplete="off" spellcheck="false">
+      <div class="row">
+        <button id="revoke-btn">Revoke key</button>
+        <button class="danger" id="delete-btn">Delete my account</button>
+      </div>
+      <p class="hint">Revoke: your stored template is deleted and you enroll again with a new key. Use it if you think your key or the server's data leaked.<br>Delete: everything about you is erased.</p>
+    </section>
+
+    <section id="result" class="result" hidden aria-live="polite"></section>
+  </main>
+
+  <footer class="wrap">
+    <a href="/docs">API docs</a> · <a href="https://github.com/Darsh-xye/revoprint">Source</a>
+    <span class="hint">· Research prototype, no real fingerprint sensor.</span>
+  </footer>
+</body>
+</html>

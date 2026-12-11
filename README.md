@@ -230,36 +230,45 @@ streamlit run app/streamlit_app.py
 
 The demo walks through enroll → verify → simulate a breach → revoke → re-enroll → verify. A second page, **Login analytics**, shows the simulated login traffic, the A/B test result and a read-only SQL box. It runs on CPU using the exported models in `checkpoints/demo/`. The bundled sample is one synthetic finger, which is enough for the revocation story; to see an impostor rejected, upload real prints (the model can't tell synthetic fingers apart, see `app/samples/README.md`). Deploying it for free on Streamlit Cloud is covered in [DEPLOY.md](DEPLOY.md).
 
-### API (FastAPI + SQLite + Docker)
+### Web app and API (FastAPI + SQLite + Docker)
 
-The same models behind a small HTTP service. Templates and a log of every attempt go in SQLite; the key is handed back to the user at enrollment and never stored.
+The same models as a small service you can actually use: a web page for people, an HTTP API for apps, SQLite for storage. The server keeps only protected templates and a log of attempts. Each user's key is handed back at enrollment and never stored; the web page keeps it in the browser, the way a phone app would keep it in its keystore.
 
 ```bash
 docker compose up --build
 ```
 
-Then open http://localhost:8000/docs for the interactive docs, or use curl:
+Then open http://localhost:8000 for the web page, or http://localhost:8000/docs for the API.
 
 ```bash
-# enroll: returns a key_token, shown once
-curl -F image=@app/samples/synthetic_fingerA_1.png localhost:8000/users/alice/enroll
-# verify with a second print and the token
-curl -F image=@app/samples/synthetic_fingerA_2.png -F key_token=<token> localhost:8000/users/alice/verify
-# revoke: template deleted, enroll again for a new key
-curl -X POST localhost:8000/users/alice/revoke
+# enroll (consent is required): returns a key_token, shown once
+curl -F image=@app/samples/synthetic_fingerA_1.png -F consent=true localhost:8000/v1/users/alice/enroll
+# sign in with a second print and the token
+curl -F image=@app/samples/synthetic_fingerA_2.png -F key_token=<token> localhost:8000/v1/users/alice/verify
 ```
 
-| Route | What it does |
-|---|---|
-| `POST /users/{id}/enroll` | image → protected template saved, `key_token` returned |
-| `POST /users/{id}/verify` | image + `key_token` → `{match, score, threshold}` |
-| `POST /users/{id}/revoke` | deletes the template; next enroll gets key version + 1 |
-| `GET /users/{id}` | status, key version, recent attempts (never the template) |
-| `GET /stats` | counts and accept rate from the attempt log |
-| `GET /health` | liveness check |
-| `GET /demo/templates`, `POST /demo/replay/{id}` | breach simulation, only with `REVOPRINT_DEMO=1` |
+| Route | Who | What it does |
+|---|---|---|
+| `POST /v1/users/{id}/enroll` | client | image + consent → template saved, `key_token` returned |
+| `POST /v1/users/{id}/verify` | client | image + key → `{match, score, threshold}` |
+| `POST /v1/users/{id}/revoke` | client | image + key must match; template deleted, re-enroll for a new key |
+| `POST /v1/users/{id}/delete` | client | image + key must match; template, account and attempt log erased |
+| `GET /v1/users/{id}` | client | status, key version, consent time, recent attempts |
+| `GET /v1/admin/users`, `/v1/admin/stats` | admin | list users, counts and accept rate |
+| `POST /v1/admin/users/{id}/revoke`, `DELETE /v1/admin/users/{id}` | admin | for users who lost their key |
+| `GET /metrics` | admin | Prometheus counters |
+| `GET /v1/demo/...` | `REVOPRINT_DEMO=1` | breach simulation: dump templates, replay a stolen one |
 
-Five failed verifies in a row within 15 minutes lock the account (HTTP 429). Without Docker: `pip install -r requirements-api.txt` then `uvicorn api.main:app`. Free hosting is in [DEPLOY.md](DEPLOY.md#the-api-docker).
+What makes it more than a demo:
+
+- **API keys** for client apps (`X-API-Key`) and a separate admin key, both from `.env` (see `.env.example`).
+- **Revoke and delete need the finger and the key**, so nobody can lock someone else out.
+- **Consent recorded at enrollment**, full erasure on delete, attempt logs purged after 90 days.
+- **Image checks**: blank, tiny or ridge-less images get a 422 with a reason instead of a bad template.
+- **Abuse limits**: 60 requests a minute per IP, and 5 failed checks in 15 minutes lock the account.
+- **Operations**: JSON logs with request IDs (never keys or images), `/metrics`, schema migrations, and `python -m api.manage backup` for consistent backups of the live database.
+
+Without Docker: `pip install -r requirements-api.txt` then `uvicorn api.main:app`. Hosting it is in [DEPLOY.md](DEPLOY.md#the-web-app-and-api-docker).
 
 ## Project layout
 
@@ -282,7 +291,7 @@ src/
   ablation.py            ablation study
   tracking.py            optional MLflow logging
   export_demo.py         small CPU checkpoints for the demo
-api/                     FastAPI service + SQLite store (Dockerfile at the root)
+api/                     FastAPI service, SQLite store, web page (api/static/), Dockerfile at the root
 app/                     Streamlit demo + login analytics dashboard (app/pages/)
 sql/                     SQL queries on the login database
 notebooks/               Colab training notebook + findings notebook (both generated by scripts/)
