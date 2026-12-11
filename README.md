@@ -1,5 +1,6 @@
 # RevoPrint
 
+[![Live demo](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://revoprint.streamlit.app/)
 [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Darsh-xye/revoprint/blob/main/notebooks/train_colab.ipynb)
 [![tests](https://github.com/Darsh-xye/revoprint/actions/workflows/tests.yml/badge.svg)](https://github.com/Darsh-xye/revoprint/actions/workflows/tests.yml)
 ![Python 3.11](https://img.shields.io/badge/python-3.11-3776AB)
@@ -14,7 +15,8 @@
 
 | | |
 |---|---|
-| **Try it in a minute** | [Run the web app](#run-the-web-app) with one Docker command |
+| **Live demo** | [revoprint.streamlit.app](https://revoprint.streamlit.app/), with nothing to install |
+| **Run it locally** | [Run the web app](#run-the-web-app) with one Docker command |
 | **Results** | [Summary below](#results) · [full tables](results/RESULTS.md) · [statistics](results/ANALYSIS.md) |
 | **Data science** | [Findings notebook](notebooks/findings.ipynb) · [fairness](results/FAIRNESS.md) · [calibration](results/CALIBRATION.md) · [A/B test](results/AB_TEST.md) · [ablation](results/ablation/ABLATION.md) |
 | **Design** | [Why it's built this way](DECISIONS.md), including what didn't work |
@@ -313,7 +315,7 @@ mlflow ui --backend-store-uri sqlite:///runs/default/mlflow.db
 streamlit run app/streamlit_app.py
 ```
 
-The demo walks through enroll → verify → simulate a breach → revoke → re-enroll → verify. A second page, **Login analytics**, shows the simulated login traffic, the A/B test result and a read-only SQL box. It runs on CPU using the exported models in `checkpoints/demo/`. The bundled sample is one synthetic finger, which is enough for the revocation story; to see an impostor rejected, upload real prints (the model can't tell synthetic fingers apart, see `app/samples/README.md`). It's the version to put online: Streamlit Community Cloud hosts it for free with a GitHub login, and it peaks at about 750 MB, well inside the free limits. Steps in [DEPLOY.md](DEPLOY.md).
+The demo walks through enroll → verify → simulate a breach → revoke → re-enroll → verify. A second page, **Login analytics**, shows the simulated login traffic, the A/B test result and a read-only SQL box. It runs on CPU using the exported models in `checkpoints/demo/`. The bundled sample is one synthetic finger, which is enough for the revocation story; to see an impostor rejected, upload real prints (the model can't tell synthetic fingers apart, see `app/samples/README.md`). It's the version to put online: It's live at [revoprint.streamlit.app](https://revoprint.streamlit.app/). Streamlit Community Cloud hosts it for free with a GitHub login, and it peaks at about 750 MB, well inside the free limits. Steps in [DEPLOY.md](DEPLOY.md).
 
 ## Tech stack
 
