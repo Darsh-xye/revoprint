@@ -155,14 +155,6 @@ All four get the same shorter schedule (20 epochs) so they're comparable with ea
 - **The web page is plain HTML/JS with no inline script**, so it can ship a strict Content-Security-Policy. User input is only ever set with `textContent`.
 - **CPU-only image, non-root user.** One check is a ResNet-18 forward pass, about 10 ms on 4 CPU threads here. CI builds the image and runs enroll, verify, metrics and a backup against it on every push.
 
-## Cloud
-
-- **Azure Container Apps, not a VM or Kubernetes.** It runs a container image straight from a registry, gives HTTPS out of the box, and scales to zero, which keeps a demo inside the free monthly allowance. A VM would need patching and runs (and bills) all day; Kubernetes is a lot of machinery for one container. If this needed GPUs or many services, AKS would be the next step.
-- **One image, built once.** GitHub Actions builds the image and pushes it to GitHub Container Registry; Azure pulls that exact image. What CI tested is what runs in the cloud, and the deploy script only points Azure at a tag.
-- **A script with the Azure CLI rather than Bicep or Terraform.** It's short enough to read top to bottom, it's safe to re-run (it creates or updates), and the teardown is one line. Infrastructure-as-code would be the right call for a team; for one app the script is easier to explain.
-- **The admin key goes in as a Container Apps secret** and is referenced from the environment variable (`secretref:`), so it's never in the image, the repo or the script output.
-- **SQLite stays local to the container in the cloud.** It resets on restart, which is fine for a demo. SQLite over a network file share risks locking problems, so the durable option there is managed Postgres, not a mounted SQLite file.
-
 ## Engineering
 
 - **Checkpoints are saved every epoch** by writing a temp file and renaming it, so a disconnect mid-write never breaks the last good checkpoint. A `done.json` marks a finished stage, and re-running it does nothing unless you pass `--force`.

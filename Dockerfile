@@ -13,10 +13,6 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     REVOPRINT_DB=/data/revoprint.db \
     REVOPRINT_DEMO=0
 
-LABEL org.opencontainers.image.source="https://github.com/Darsh-xye/revoprint" \
-      org.opencontainers.image.description="RevoPrint: revocable fingerprint templates (FastAPI + SQLite)" \
-      org.opencontainers.image.licenses="MIT"
-
 WORKDIR /srv
 
 COPY requirements-api.txt .

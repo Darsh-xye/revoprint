@@ -19,7 +19,7 @@
 | **Data science** | [Findings notebook](notebooks/findings.ipynb) · [fairness](results/FAIRNESS.md) · [calibration](results/CALIBRATION.md) · [A/B test](results/AB_TEST.md) · [ablation](results/ablation/ABLATION.md) |
 | **Design** | [Why it's built this way](DECISIONS.md), including what didn't work |
 | **Train it yourself** | [Colab notebook](https://colab.research.google.com/github/Darsh-xye/revoprint/blob/main/notebooks/train_colab.ipynb) · [step-by-step guide](COLAB_GUIDE.md) |
-| **Put it online** | [Azure Container Apps](DEPLOY.md#online-on-azure-container-apps) in one command · [Render, your own server, Streamlit Cloud](DEPLOY.md) |
+| **Put it online** | [Deployment guide](DEPLOY.md) (Render, your own server, Streamlit Cloud) |
 
 ## Why
 
@@ -63,16 +63,13 @@ The page walks through the whole idea and explains its own stack as you click:
 | **The live database** | **How it's built** |
 | ![SQLite users and attempts tables](docs/images/database.png) | ![Architecture: page, FastAPI, model and SQLite inside a Docker container](docs/images/architecture.png) |
 
-To stop it press Ctrl+C. `docker compose up` starts it again with your users kept; `docker compose down -v` wipes them.
-
-**Online:** GitHub Actions publishes the image to `ghcr.io/darsh-xye/revoprint-api` on every push, and `bash deploy/azure/deploy.sh` runs it on Azure Container Apps (scales to zero, fits the free monthly allowance). Steps in [DEPLOY.md](DEPLOY.md#online-on-azure-container-apps).
+To stop it press Ctrl+C. `docker compose up` starts it again with your users kept; `docker compose down -v` wipes them. Hosting it online is in [DEPLOY.md](DEPLOY.md).
 
 ### Why FastAPI, SQLite and Docker
 
 - **FastAPI turns the model into a service.** A trained model is just a file. FastAPI puts it behind web routes (enroll, verify, revoke) so any app can use it: a phone app, a door scanner, this page. It validates every upload, enforces API keys and rate limits, and generates the [API docs](http://localhost:8000/docs) itself.
 - **SQLite remembers who's enrolled.** Templates and a log of every attempt live in one file that survives restarts. The log drives the lockout after 5 failed tries and doubles as an audit trail. There's deliberately no place for keys: steal the file and you get templates you can't use. One service doesn't need a database server; past that I'd move to Postgres.
 - **Docker makes it run the same everywhere.** Python, PyTorch, the model and the code are packed into one image, so one command gives the same setup on any laptop or server. The database sits on a volume, so it survives restarts and upgrades. CI builds the image on every push and runs a real enroll and verify against it.
-- **Azure Container Apps puts it online.** The exact image from my laptop runs in the cloud with no servers to manage: it scales to zero when idle and up when someone visits. One script creates it, one deletes it.
 
 ### The API
 
@@ -325,8 +322,7 @@ The demo walks through enroll → verify → simulate a breach → revoke → re
 | Model | PyTorch, torchvision ResNet-18, ArcFace loss, OpenCV |
 | Analysis | NumPy, pandas, scikit-learn, matplotlib, MLflow |
 | Service | FastAPI, Uvicorn, SQLite, plain HTML/CSS/JS front end |
-| Packaging and CI | Docker, Docker Compose, GitHub Actions, GitHub Container Registry, pytest |
-| Cloud | Azure Container Apps (Azure CLI deploy script) |
+| Packaging and CI | Docker, Docker Compose, GitHub Actions, pytest |
 | Demos | Streamlit, the FastAPI web page |
 | Training | Google Colab (free T4 GPU), Kaggle API for the dataset |
 
@@ -364,7 +360,6 @@ notebooks/               Colab training notebook + findings notebook
 results/                 metrics, plots and score files from the Colab run
 tests/                   pytest (pipeline, statistics, API)
 docs/images/             screenshots for this README
-deploy/azure/            deploy.sh / teardown.sh for Azure Container Apps
 Dockerfile, docker-compose.yml, .env.example
 config.yaml              all hyperparameters
 ```
@@ -375,7 +370,7 @@ config.yaml              all hyperparameters
 |---|---|
 | [DECISIONS.md](DECISIONS.md) | Why each design choice was made, including the versions that didn't work |
 | [COLAB_GUIDE.md](COLAB_GUIDE.md) | Training on Colab, step by step |
-| [DEPLOY.md](DEPLOY.md) | Running the web app with Docker; hosting it on Azure, Render or your own server; Streamlit Cloud |
+| [DEPLOY.md](DEPLOY.md) | Running the web app with Docker, hosting it on Render or your own server, Streamlit Cloud |
 | [results/RESULTS.md](results/RESULTS.md) | Every metric from the evaluation |
 | [results/ANALYSIS.md](results/ANALYSIS.md) | Confidence intervals, paired tests, cost-based thresholds, error analysis |
 | [results/FAIRNESS.md](results/FAIRNESS.md) | Error rates by gender, hand and finger |
