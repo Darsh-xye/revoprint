@@ -1,5 +1,6 @@
 {
   "smoke_test": false,
+  "schema": 2,
   "neural": {
     "d_sys": 0.02645158536776901,
     "d_sys_floor": 0.01747355767210605,

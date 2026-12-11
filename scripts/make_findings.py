@@ -156,7 +156,7 @@ pd.DataFrame(rows).set_index(["comparison", "metric"])
 """)
 
 md("""
-**Reading this:** the EER differences are not significant (p = 0.75 and 1.0), so on clean prints the honest statement is "protection costs no measurable accuracy", not "RevoPrint is more accurate". The d′ gap, on the other hand, is large and its interval is nowhere near zero: RevoPrint's genuine and impostor scores are much further apart, which is what you'd expect to matter once prints get worse (see the robustness results in `results/RESULTS.md`, where RevoPrint holds up better than BioHashing on half-missing prints).
+**Reading this:** the EER differences are not significant (p = 0.77 and 1.0), so on clean prints the honest statement is "protection costs no measurable accuracy", not "RevoPrint is more accurate". The d′ gap, on the other hand, is large and its interval is nowhere near zero: RevoPrint's genuine and impostor scores are much further apart, which is what you'd expect to matter once prints get worse (next section).
 """)
 
 md("""
@@ -229,7 +229,95 @@ sweep.pivot(index="false accept cost", columns="system", values="min cost / day"
 """)
 
 md("""
-## 5. The security side
+## 5. Where do the errors come from?
+
+The clean test is too easy to learn much from, so this section uses the hardest condition: half of each probe print cut away. To compare systems fairly, each one is set to the same false accept rate (0.1%) and we look at how many real users it then rejects.
+""")
+
+code("""
+fixed = []
+for name, f in FILES.items():
+    # robustness score files are not committed; use the cost table computed from them instead
+    pts = {p["operating_point"]: p for p in a["cost"]["partial_0.5"][f]}
+    fixed.append({"system": name, "real users rejected at FAR 0.1%": pts["FAR <= 0.001"]["frr"],
+                  "real users rejected at FAR 0.01%": pts["FAR <= 0.0001"]["frr"]})
+pd.DataFrame(fixed).set_index("system").style.format("{:.1%}")
+""")
+
+md("""
+With half the print missing, RevoPrint rejects 4.7% of real users at a 0.1% false accept rate, against 5.3% for the raw embeddings and 13.9% for BioHashing. BioHashing's sign quantization throws away the information a damaged print still carries.
+
+Does it depend on the type or strength of the alteration? The breakdown below uses each system's own cost-optimal threshold from the clean test, the way a deployed system would behave if prints suddenly got worse. (Because the thresholds differ, this table shows how each deployed system degrades; the fixed-FAR table above is the one for comparing them.)
+""")
+
+code("""
+by_level = pd.read_csv("results/analysis/partial_0.5_by_level.csv").set_index("level")
+by_alt = pd.read_csv("results/analysis/partial_0.5_by_alteration.csv").set_index("alteration")
+frr_cols = [c for c in by_level.columns if c.endswith("FRR")]
+display(by_level[["probes"] + frr_cols].style.format({c: "{:.1%}" for c in frr_cols}))
+display(by_alt[["probes"] + frr_cols].style.format({c: "{:.1%}" for c in frr_cols}))
+""")
+
+md("""
+Harder alterations hurt every system, but the alteration *type* barely matters once half the print is gone: what's missing dominates what was edited.
+
+### Which impostors get closest?
+
+Each impostor comparison pairs a probe with someone else's enrolled finger. Some of those "someone else" fingers actually belong to the same person (their left index against their own left middle, say). Joining the scores with the image metadata shows whether that matters.
+""")
+
+code("""
+pairs = np.load("results/scores/pairs.npz")
+images = pd.read_csv("results/test_images.csv")
+imp = ~pairs["genuine"]
+df = pd.DataFrame({"probe": pairs["probe_image"][imp], "enrolled": pairs["enroll_image"][imp],
+                   "RevoPrint": scores["RevoPrint"][1], "Raw CNN": scores["Raw CNN"][1]})
+df["same person"] = images.loc[df.probe, "subject"].values == images.loc[df.enrolled, "subject"].values
+
+thr = a["cost"]["clean"]["neural_stolen"][-1]["threshold"]     # RevoPrint's cost-optimal threshold
+summary = df.groupby("same person").agg(
+    pairs=("RevoPrint", "size"), mean_score=("RevoPrint", "mean"),
+    p99_9=("RevoPrint", lambda x: x.quantile(0.999)),
+    accepted=("RevoPrint", lambda x: (x >= thr).mean()))
+top = df.nlargest(200, "RevoPrint")
+print(f"share of same-person pairs: {df['same person'].mean():.2%} of all impostor pairs, "
+      f"{top['same person'].mean():.0%} of the 200 highest-scoring ones")
+summary.style.format({"mean_score": "{:.3f}", "p99_9": "{:.3f}", "accepted": "{:.3%}"})
+""")
+
+md("""
+Fingers of the same person are noticeably more alike than fingers of strangers: their mean score is about six times higher and they would be accepted roughly 60 times as often. They are under 1% of impostor pairs but about a fifth of the top 200. For verification that's mostly harmless (it's the same person), but it's worth knowing for identification or for anyone who enrolls several fingers.
+
+The single highest impostor score (0.993) is `219__M_Left_little_finger_CR` against subject 64's left little finger, and the raw embeddings agree (0.988). Nothing else comes close (the next one is 0.80), so this is most likely a duplicated image in SOCOFing rather than a model failure.
+
+## 6. Ablation: which parts of the protector matter?
+
+Four versions of the protector were retrained from scratch with 20 epochs each (`python -m src.ablation`), switching parts off one at a time.
+""")
+
+code("""
+ab = json.load(open("results/ablation/ablation.json"))["variants"]
+desc = {"concat": "key appended to input", "film": "+ key gates hidden units",
+        "film_mix_no_adversary": "+ key mixing, no attacker in training", "full": "+ attacker in training (main model)"}
+abl = pd.DataFrame([{
+    "variant": desc.get(k, k), "EER %": v["eer"] * 100, "d′": v["dprime"]["value"],
+    "cross-key similarity": v["cross_key_mean"], "D_sys": v["d_sys"],
+    "attacker without key, rank-1": v["attacker_no_key"]["rank1"],
+    "attacker with key, rank-1": v["attacker_with_key"]["rank1"]} for k, v in ab.items()]).set_index("variant")
+abl.style.format({"EER %": "{:.3f}", "d′": "{:.2f}", "cross-key similarity": "{:+.3f}", "D_sys": "{:.3f}",
+                  "attacker without key, rank-1": "{:.2%}", "attacker with key, rank-1": "{:.2%}"})
+""")
+
+md("""
+* **Appending the key isn't enough.** The network learns to mostly ignore it: templates of the same finger under different keys stay linked (D_sys 0.51), and an attacker without the key identifies the finger 99.75% of the time.
+* **Key gating helps but doesn't finish the job.** Linkability halves and the keyless attacker drops to 35%, which is still far above chance (0.08%).
+* **Key mixing is what does the work.** Adding it brings linkability to the noise floor, the keyless attacker to chance, and also gives the best accuracy (d′ 10.8).
+* **The attacker during training added nothing measurable** on top of key mixing: the last two rows are identical within their intervals. Once the mixing makes keyless inversion hopeless, the adversarial loss has nothing left to push against. It's kept in the main model because it costs nothing, but the honest conclusion is that the security comes from the mixing.
+* Every variant falls to an attacker who also has the key (99%+), as expected.
+""")
+
+md("""
+## 7. The security side
 
 Accuracy is only half the job. The point of RevoPrint is that a leaked template should be useless and replaceable. Numbers from `results/metrics/`:
 """)
@@ -262,12 +350,14 @@ Old templates are never accepted after a key change, the two templates of the sa
 
 The last printed line is the honest limitation: an attacker who steals **both** the template and the key can invert it almost perfectly. RevoPrint protects the template, not the key.
 
-## 6. Conclusions
+## 8. Conclusions
 
 * **Protection is free in accuracy terms on this data.** EERs of all three systems are at the test set's resolution floor (about 0.01%) and the paired tests can't tell them apart.
 * **RevoPrint separates genuine from impostor scores much more clearly** (d′ 11.1 vs 9.5 for BioHashing and 8.2 for raw embeddings, all intervals tight and non-overlapping). That margin is what shows up as better robustness on damaged prints.
 * **Threshold choice should come from costs, not the EER.** Under the 1000 : 2 scenario RevoPrint's cheapest threshold (≈ 0.67) lets in about 0.2 impostors a day and rejects nobody, for the lowest daily cost of the three. It stays the cheapest at every point of the cost sweep, from a false accept costing 1 to 100,000.
-* **Limits:** SOCOFing's alterations are synthetic and every person has only one real impression per finger, so these error rates are optimistic compared with real sensors. Some of the highest-scoring impostor pairs may be near-duplicate prints in the dataset; the per-pair error analysis in `results/ANALYSIS.md` is where to check that.
+* **On damaged prints RevoPrint is clearly better than BioHashing** (4.7% vs 13.9% of real users rejected at a 0.1% false accept rate with half the print missing) and about level with the unprotected embeddings (4.7% vs 5.3% at 0.1%, 25.7% vs 25.3% at 0.01%).
+* **The security comes from the key mixing step.** The ablation shows it's what removes linkability and keyless inversion; the adversarial training added nothing measurable on top of it.
+* **Limits:** SOCOFing's alterations are synthetic edits of one scan per finger, so these error rates are optimistic compared with real sensors. A person's other fingers score noticeably higher than strangers', and the dataset seems to contain at least one duplicated print.
 """)
 
 

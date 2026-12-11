@@ -1,0 +1,16 @@
+probe,enrolled finger,probe subject,enrolled subject,RevoPrint score,raw score,same person
+219__M_Left_little_finger_CR.BMP,64_Left_little,219,64,0.9931591749191284,0.9880644083023071,False
+103__F_Left_index_finger_CR.BMP,446_Right_middle,103,446,0.8030378818511963,0.8024428486824036,False
+219__M_Right_middle_finger_Obl.BMP,219_Right_index,219,219,0.7888852953910828,0.7876449823379517,True
+302__M_Left_middle_finger_Zcut.BMP,302_Left_index,302,302,0.7788905501365662,0.8084291219711304,True
+503__M_Left_middle_finger_CR.BMP,503_Left_index,503,503,0.7714313268661499,0.8114922642707825,True
+443__M_Right_little_finger_Zcut.BMP,443_Right_ring,443,443,0.7650937438011169,0.7731868624687195,True
+22__M_Left_middle_finger_Zcut.BMP,22_Left_little,22,22,0.7593278288841248,0.7867634296417236,True
+50__M_Right_thumb_finger_Obl.BMP,318_Right_thumb,50,318,0.7552745342254639,0.7293015122413635,False
+40__F_Left_middle_finger_CR.BMP,14_Left_middle,40,14,0.7440743446350098,0.7154294848442078,False
+503__M_Left_index_finger_Obl.BMP,503_Left_middle,503,503,0.7412609457969666,0.7936633229255676,True
+103__F_Right_middle_finger_CR.BMP,43_Left_index,103,43,0.7402784824371338,0.7514596581459045,False
+123__M_Right_little_finger_CR.BMP,138_Right_ring,123,138,0.7391610145568848,0.7300148010253906,False
+530__M_Left_little_finger_CR.BMP,530_Right_little,530,530,0.7307202816009521,0.7534986734390259,True
+123__M_Right_little_finger_CR.BMP,138_Right_little,123,138,0.7307194471359253,0.7347012758255005,False
+15__F_Right_ring_finger_Obl.BMP,484_Left_little,15,484,0.7300951480865479,0.7400211095809937,False

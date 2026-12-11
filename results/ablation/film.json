@@ -1,0 +1,29 @@
+{
+  "eer": 0.00011566369439660212,
+  "dprime": {
+    "value": 8.385516256879507,
+    "low": 8.358007159276806,
+    "high": 8.41400253743674
+  },
+  "genuine_mean": 0.9847199320793152,
+  "impostor_mean": 0.07578320801258087,
+  "d_sys": 0.2562876958640319,
+  "d_sys_floor": 0.017022225613290278,
+  "cross_key_mean": 0.05182076618075371,
+  "attacker_no_key": {
+    "mean_cosine": 0.5098374485969543,
+    "rank1": 0.3474999964237213,
+    "success_rate": 0.024166666666666666
+  },
+  "attacker_with_key": {
+    "mean_cosine": 0.7936113476753235,
+    "rank1": 0.9925000071525574,
+    "success_rate": 0.7391666666666666
+  },
+  "overrides": {
+    "conditioning": "film",
+    "key_mixing": false
+  },
+  "val_eer": 0.00013,
+  "epochs": 20
+}

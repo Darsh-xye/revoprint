@@ -93,16 +93,16 @@ Full tables are in [results/RESULTS.md](results/RESULTS.md).
 
 With error rates this low, "0.01% vs 0.01%" says very little, so I ran a proper statistical check on the score files ([results/ANALYSIS.md](results/ANALYSIS.md), produced by `python -m src.analyze`):
 
-- **95% confidence intervals** from 1,000 bootstrap resamples. Resampling should be done by finger, not by single comparison, because all comparisons that involve the same finger are correlated. The evaluation now saves which finger each comparison used so the analysis can do that; the numbers below are from before that change and resample single comparisons, so their intervals are probably a bit too narrow. They'll be replaced after the next Colab run.
+- **95% confidence intervals** from 1,000 bootstrap resamples. Resampling is done by finger, not by single comparison, because all comparisons that involve the same finger are correlated.
 - **Paired tests.** Every system is scored on exactly the same comparisons, so each resample uses the same pairs for both systems and looks at the difference.
 - **d′ (decidability)**: how far apart the genuine and impostor score distributions are. Unlike the EER, it keeps telling systems apart when they make almost no mistakes.
 
 | | Raw CNN | BioHashing | RevoPrint |
 |---|---|---|---|
-| EER (95% CI) | 0.010% (0.000–0.028) | 0.010% (0.004–0.030) | 0.010% (0.000–0.021) |
-| d′ (95% CI) | 8.23 (8.20–8.26) | 9.49 (9.44–9.54) | 11.13 (11.08–11.18) |
+| EER (95% CI) | 0.010% (0.000–0.027) | 0.010% (0.004–0.031) | 0.010% (0.000–0.021) |
+| d′ (95% CI) | 8.23 (8.17–8.28) | 9.49 (9.42–9.55) | 11.13 (11.06–11.19) |
 
-The EER differences aren't significant (p = 0.75 against BioHashing). So the honest claim is "protection costs no measurable accuracy", not "RevoPrint is more accurate". The d′ gap is significant (+1.64 over BioHashing, p < 0.001): RevoPrint keeps genuine and impostor scores much further apart, and that margin is what shows up on damaged prints.
+The EER differences aren't significant (p = 0.77 against BioHashing). So the honest claim is "protection costs no measurable accuracy", not "RevoPrint is more accurate". The d′ gap is significant (+1.64 over BioHashing, p < 0.001): RevoPrint keeps genuine and impostor scores much further apart, and that margin is what shows up on damaged prints.
 
 ### Picking a threshold by cost
 
@@ -114,7 +114,35 @@ No one deploys at the EER. The threshold should depend on what each mistake cost
 | BioHashing | 0.09 | 101 | 292 |
 | RevoPrint | 0.19 | 0 | 190 |
 
-RevoPrint has the lowest cost here and at every other false-accept cost I tried, from 1 to 100,000. The full walk-through, including that sensitivity sweep, is in the [findings notebook](notebooks/findings.ipynb).
+RevoPrint has the lowest cost here and at every other false-accept cost I tried, from 1 to 100,000. With half the print missing it's still the cheapest: 12,224 a day against 18,283 for raw embeddings and 35,001 for BioHashing. The full walk-through, including that sensitivity sweep, is in the [findings notebook](notebooks/findings.ipynb).
+
+### Where the errors are
+
+Clean probes are too easy to learn from, so the error analysis looks at probes with half the print cut away. At the same false accept rate (0.1%), the share of real users rejected is:
+
+| Raw CNN | BioHashing | RevoPrint |
+|---|---|---|
+| 5.3% | 13.9% | 4.7% |
+
+So on damaged prints RevoPrint is level with the unprotected embeddings and rejects about a third as many real users as BioHashing.
+
+Two other things came out of joining the scores with the image metadata (pandas, in the [findings notebook](notebooks/findings.ipynb)):
+
+- **A person's other fingers look more alike than a stranger's.** Impostor pairs where both fingers belong to the same person are under 1% of all impostor pairs but about a fifth of the 200 highest-scoring ones, and they'd be accepted about 60 times as often.
+- **Probably a duplicate in SOCOFing.** The single highest impostor score (0.993) is between two different subjects' left little fingers, and the next highest is 0.80. That looks like the same image filed under two people rather than a model error.
+
+### Ablation: which part does the work?
+
+I retrained the protector four times with parts switched off ([results/ablation/ABLATION.md](results/ablation/ABLATION.md), 20 epochs each, logged to MLflow):
+
+| Variant | d′ | Linkability D_sys | Attacker without key, rank-1 |
+|---|---|---|---|
+| key appended to the input only | 5.95 | 0.505 | 99.75% |
+| + key gates the hidden units | 8.39 | 0.256 | 34.75% |
+| + key mixing, no attacker in training | 10.82 | 0.030 | 0.08% |
+| + attacker in training (main model) | 10.82 | 0.033 | 0.08% |
+
+Chance for rank-1 is 0.08% and the D_sys noise floor is about 0.02. Key mixing is what makes the templates unlinkable and non-invertible. The adversarial training added nothing measurable on top of it. I expected it to matter more, but once the mixing makes keyless inversion hopeless, the attacker has nothing left to learn from.
 
 ### Limitations
 

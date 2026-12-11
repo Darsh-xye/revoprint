@@ -1,5 +1,6 @@
 {
   "smoke_test": false,
+  "schema": 2,
   "raw": {
     "eer": 0.00010132738879320423,
     "threshold": 0.7655758935822573,

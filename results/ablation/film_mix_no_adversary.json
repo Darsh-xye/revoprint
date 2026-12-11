@@ -1,0 +1,28 @@
+{
+  "eer": 7e-05,
+  "dprime": {
+    "value": 10.820244931602527,
+    "low": 10.774902387999575,
+    "high": 10.866807488328783
+  },
+  "genuine_mean": 0.9878355860710144,
+  "impostor_mean": 0.02717665210366249,
+  "d_sys": 0.029922797917731843,
+  "d_sys_floor": 0.020155887850553424,
+  "cross_key_mean": -0.0027092760428786278,
+  "attacker_no_key": {
+    "mean_cosine": 0.21344386041164398,
+    "rank1": 0.0008333333535119891,
+    "success_rate": 0.0
+  },
+  "attacker_with_key": {
+    "mean_cosine": 0.9833407402038574,
+    "rank1": 0.9991666674613953,
+    "success_rate": 1.0
+  },
+  "overrides": {
+    "w_irrev": 0.0
+  },
+  "val_eer": 5e-06,
+  "epochs": 20
+}

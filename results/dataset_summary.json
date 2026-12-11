@@ -1,0 +1,17 @@
+{
+  "train": {
+    "images": 38681,
+    "identities": 4200,
+    "subjects": 420
+  },
+  "val": {
+    "images": 5520,
+    "identities": 600,
+    "subjects": 60
+  },
+  "test": {
+    "images": 11069,
+    "identities": 1200,
+    "subjects": 120
+  }
+}

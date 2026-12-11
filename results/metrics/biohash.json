@@ -1,5 +1,6 @@
 {
   "smoke_test": false,
+  "schema": 2,
   "biohash_stolen": {
     "eer": 0.00010566369439660213,
     "threshold": 0.78515625,

@@ -1,0 +1,117 @@
+{
+  "epochs": 20,
+  "variants": {
+    "concat": {
+      "eer": 0.0005066369439659102,
+      "dprime": {
+        "value": 5.952590953539286,
+        "low": 5.934306832797054,
+        "high": 5.973209287898496
+      },
+      "genuine_mean": 0.9851000308990479,
+      "impostor_mean": 0.12135720998048782,
+      "d_sys": 0.5047267616843261,
+      "d_sys_floor": 0.017699336616533355,
+      "cross_key_mean": 0.21674363315105438,
+      "attacker_no_key": {
+        "mean_cosine": 0.8619557619094849,
+        "rank1": 0.9975000023841858,
+        "success_rate": 0.9525
+      },
+      "attacker_with_key": {
+        "mean_cosine": 0.878827691078186,
+        "rank1": 0.9975000023841858,
+        "success_rate": 0.98
+      },
+      "overrides": {
+        "conditioning": "concat",
+        "key_mixing": false
+      },
+      "val_eer": 0.00038,
+      "epochs": 20
+    },
+    "film": {
+      "eer": 0.00011566369439660212,
+      "dprime": {
+        "value": 8.385516256879507,
+        "low": 8.358007159276806,
+        "high": 8.41400253743674
+      },
+      "genuine_mean": 0.9847199320793152,
+      "impostor_mean": 0.07578320801258087,
+      "d_sys": 0.2562876958640319,
+      "d_sys_floor": 0.017022225613290278,
+      "cross_key_mean": 0.05182076618075371,
+      "attacker_no_key": {
+        "mean_cosine": 0.5098374485969543,
+        "rank1": 0.3474999964237213,
+        "success_rate": 0.024166666666666666
+      },
+      "attacker_with_key": {
+        "mean_cosine": 0.7936113476753235,
+        "rank1": 0.9925000071525574,
+        "success_rate": 0.7391666666666666
+      },
+      "overrides": {
+        "conditioning": "film",
+        "key_mixing": false
+      },
+      "val_eer": 0.00013,
+      "epochs": 20
+    },
+    "film_mix_no_adversary": {
+      "eer": 7e-05,
+      "dprime": {
+        "value": 10.820244931602527,
+        "low": 10.774902387999575,
+        "high": 10.866807488328783
+      },
+      "genuine_mean": 0.9878355860710144,
+      "impostor_mean": 0.02717665210366249,
+      "d_sys": 0.029922797917731843,
+      "d_sys_floor": 0.020155887850553424,
+      "cross_key_mean": -0.0027092760428786278,
+      "attacker_no_key": {
+        "mean_cosine": 0.21344386041164398,
+        "rank1": 0.0008333333535119891,
+        "success_rate": 0.0
+      },
+      "attacker_with_key": {
+        "mean_cosine": 0.9833407402038574,
+        "rank1": 0.9991666674613953,
+        "success_rate": 1.0
+      },
+      "overrides": {
+        "w_irrev": 0.0
+      },
+      "val_eer": 5e-06,
+      "epochs": 20
+    },
+    "full": {
+      "eer": 7e-05,
+      "dprime": {
+        "value": 10.821770838319779,
+        "low": 10.776601244752424,
+        "high": 10.868231455307892
+      },
+      "genuine_mean": 0.9878368377685547,
+      "impostor_mean": 0.027177127078175545,
+      "d_sys": 0.0334992640338978,
+      "d_sys_floor": 0.015985428972564067,
+      "cross_key_mean": -0.002762972842901945,
+      "attacker_no_key": {
+        "mean_cosine": 0.2134431004524231,
+        "rank1": 0.0008333333535119891,
+        "success_rate": 0.0
+      },
+      "attacker_with_key": {
+        "mean_cosine": 0.9833440184593201,
+        "rank1": 0.9991666674613953,
+        "success_rate": 1.0
+      },
+      "overrides": {},
+      "val_eer": 5e-06,
+      "epochs": 20
+    }
+  }
+}

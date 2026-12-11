@@ -1,5 +1,6 @@
 {
   "smoke_test": false,
+  "schema": 2,
   "neural_stolen": {
     "eer": 0.00014566369439660213,
     "threshold": 0.6681533455848694,

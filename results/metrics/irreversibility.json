@@ -1,5 +1,6 @@
 {
   "smoke_test": false,
+  "schema": 2,
   "neural": {
     "mean_cosine": 0.2135370373725891,
     "std_cosine": 0.1485917568206787,

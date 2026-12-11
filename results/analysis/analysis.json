@@ -1,6 +1,6 @@
 {
   "n_boot": 1000,
-  "clustered": false,
+  "clustered": true,
   "ci": {
     "raw": {
       "label": "Raw CNN",
@@ -9,7 +9,7 @@
       "eer": {
         "value": 0.00010132738879320424,
         "low": 0.0,
-        "high": 0.000275
+        "high": 0.00027059234244121764
       },
       "frr@far=1e-3": {
         "value": 0.0,
@@ -19,12 +19,12 @@
       "frr@far=1e-4": {
         "value": 0.00010132738879320424,
         "low": 0.0,
-        "high": 0.00030398216637961273
+        "high": 0.00030534662053817994
       },
       "dprime": {
         "value": 8.228198248387132,
-        "low": 8.20007302402375,
-        "high": 8.257100261391033
+        "low": 8.171903229837026,
+        "high": 8.279029858599241
       }
     },
     "biohash_stolen": {
@@ -33,23 +33,23 @@
       "n_impostor": 200000,
       "eer": {
         "value": 0.00010132738879320424,
-        "low": 4e-05,
-        "high": 0.00030398216637961273
+        "low": 4.4190753044261214e-05,
+        "high": 0.00030534662053817994
       },
       "frr@far=1e-3": {
         "value": 0.00010132738879320424,
         "low": 0.0,
-        "high": 0.00030398216637961273
+        "high": 0.00030534662053817994
       },
       "frr@far=1e-4": {
         "value": 0.00010132738879320424,
         "low": 0.0,
-        "high": 0.00040530955517281697
+        "high": 0.0005061779017910383
       },
       "dprime": {
         "value": 9.491124888137524,
-        "low": 9.444500207147984,
-        "high": 9.539761205855463
+        "low": 9.416770585868324,
+        "high": 9.553957487892664
       }
     },
     "neural_stolen": {
@@ -59,7 +59,7 @@
       "eer": {
         "value": 0.00010132738879320424,
         "low": 0.0,
-        "high": 0.000205
+        "high": 0.00020831215095102026
       },
       "frr@far=1e-3": {
         "value": 0.0,
@@ -69,41 +69,260 @@
       "frr@far=1e-4": {
         "value": 0.00010132738879320424,
         "low": 0.0,
-        "high": 0.00030398216637961273
+        "high": 0.00030534662053817994
       },
       "dprime": {
         "value": 11.129782106598057,
-        "low": 11.081314237930549,
-        "high": 11.178025764821609
+        "low": 11.058439817224963,
+        "high": 11.193416486907715
       }
     }
   },
   "comparisons": {
     "neural_vs_biohash_stolen_eer": {
       "diff_value": 0.0,
-      "diff_low": -0.00013898216637961273,
+      "diff_low": -0.0001588924323236998,
       "diff_high": 0.0,
-      "p_value": 0.754
+      "p_value": 0.77
     },
     "neural_vs_biohash_stolen_dprime": {
       "diff_value": 1.6386572184605335,
-      "diff_low": 1.5942931371800644,
-      "diff_high": 1.6834799843248591,
+      "diff_low": 1.5794505025933077,
+      "diff_high": 1.6996083320993145,
       "p_value": 0.001
     },
     "neural_vs_raw_eer": {
       "diff_value": 0.0,
-      "diff_low": -7.999999999999999e-05,
+      "diff_low": -7.532581609898956e-05,
       "diff_high": 0.0,
       "p_value": 1.0
     },
     "neural_vs_raw_dprime": {
       "diff_value": 2.901583858210925,
-      "diff_low": 2.87517012613506,
-      "diff_high": 2.9281792798936537,
+      "diff_low": 2.8642309053095056,
+      "diff_high": 2.9356439294574526,
       "p_value": 0.001
     }
   },
+  "robustness": [
+    {
+      "condition": "partial",
+      "value": 0.5,
+      "raw": {
+        "value": 0.006825,
+        "low": 0.006066069701165514,
+        "high": 0.00807689203180097
+      },
+      "biohash": {
+        "value": 0.013598862161396027,
+        "low": 0.012436879631746596,
+        "high": 0.014789680382381772
+      },
+      "neural": {
+        "value": 0.00516769682845275,
+        "low": 0.0045488782380065295,
+        "high": 0.005898853050571974
+      },
+      "neural_vs_biohash": {
+        "diff_value": -0.008431165332943276,
+        "diff_low": -0.009563497785042853,
+        "diff_high": -0.007266612224789341,
+        "p_value": 0.001
+      },
+      "neural_vs_raw": {
+        "diff_value": -0.00165730317154725,
+        "diff_low": -0.002787374553140328,
+        "diff_high": -0.0008131692772507804,
+        "p_value": 0.001
+      }
+    },
+    {
+      "condition": "partial",
+      "value": 0.7,
+      "raw": {
+        "value": 0.0028371668862093857,
+        "low": 0.002129520597545273,
+        "high": 0.003275523686108685
+      },
+      "biohash": {
+        "value": 0.006936074640473459,
+        "low": 0.006008962905277619,
+        "high": 0.007863419726569688
+      },
+      "neural": {
+        "value": 0.003343803830175296,
+        "low": 0.0027306315906028946,
+        "high": 0.0038079966857848834
+      },
+      "neural_vs_biohash": {
+        "diff_value": -0.0035922708102981635,
+        "diff_low": -0.004549081000664933,
+        "diff_high": -0.0026929208768280122,
+        "p_value": 0.001
+      },
+      "neural_vs_raw": {
+        "diff_value": 0.0005066369439659102,
+        "diff_low": 7.361227682974557e-05,
+        "diff_high": 0.0010268308545710746,
+        "p_value": 0.022
+      }
+    },
+    {
+      "condition": "partial",
+      "value": 1.0,
+      "raw": {
+        "value": 0.00010132738879320424,
+        "low": 0.0,
+        "high": 0.00027059234244121764
+      },
+      "biohash": {
+        "value": 0.00010132738879320424,
+        "low": 4.4190753044261214e-05,
+        "high": 0.00030534662053817994
+      },
+      "neural": {
+        "value": 0.00010132738879320424,
+        "low": 0.0,
+        "high": 0.00020831215095102026
+      },
+      "neural_vs_biohash": {
+        "diff_value": 0.0,
+        "diff_low": -0.0001588924323236998,
+        "diff_high": 0.0,
+        "p_value": 0.77
+      },
+      "neural_vs_raw": {
+        "diff_value": 0.0,
+        "diff_low": -7.532581609898956e-05,
+        "diff_high": 0.0,
+        "p_value": 1.0
+      }
+    },
+    {
+      "condition": "rotation",
+      "value": 0.0,
+      "raw": {
+        "value": 0.00010132738879320424,
+        "low": 0.0,
+        "high": 0.00027059234244121764
+      },
+      "biohash": {
+        "value": 0.00010132738879320424,
+        "low": 4.011610698320979e-05,
+        "high": 0.00030534662053817994
+      },
+      "neural": {
+        "value": 0.00010132738879320424,
+        "low": 0.0,
+        "high": 0.00020831215095102026
+      },
+      "neural_vs_biohash": {
+        "diff_value": 0.0,
+        "diff_low": -0.0001588924323236998,
+        "diff_high": 0.0,
+        "p_value": 0.77
+      },
+      "neural_vs_raw": {
+        "diff_value": 0.0,
+        "diff_low": -7.532581609898956e-05,
+        "diff_high": 0.0,
+        "p_value": 1.0
+      }
+    },
+    {
+      "condition": "rotation",
+      "value": 10.0,
+      "raw": {
+        "value": 0.00010132738879320424,
+        "low": 1.9919383877223327e-05,
+        "high": 0.00030534662053817994
+      },
+      "biohash": {
+        "value": 0.00020265477758640849,
+        "low": 0.00010878464346530675,
+        "high": 0.00036476691396729793
+      },
+      "neural": {
+        "value": 0.00010132738879320424,
+        "low": 5.004754521678942e-06,
+        "high": 0.0003027321652447401
+      },
+      "neural_vs_biohash": {
+        "diff_value": -0.00010132738879320424,
+        "diff_low": -0.0002543708273704429,
+        "diff_high": 0.0,
+        "p_value": 0.168
+      },
+      "neural_vs_raw": {
+        "diff_value": 0.0,
+        "diff_low": -6.639043617501794e-05,
+        "diff_high": 0.0,
+        "p_value": 1.0
+      }
+    },
+    {
+      "condition": "rotation",
+      "value": 20.0,
+      "raw": {
+        "value": 0.000145,
+        "low": 8.992434150685733e-05,
+        "high": 0.00030534662053817994
+      },
+      "biohash": {
+        "value": 0.0004542089432668047,
+        "low": 0.00030205147201629623,
+        "high": 0.0005702176105724833
+      },
+      "neural": {
+        "value": 0.000165,
+        "low": 3.50417524973377e-05,
+        "high": 0.00030349090420045134
+      },
+      "neural_vs_biohash": {
+        "diff_value": -0.0002892089432668047,
+        "diff_low": -0.0004438936857023443,
+        "diff_high": -0.00014628188379133634,
+        "p_value": 0.001
+      },
+      "neural_vs_raw": {
+        "diff_value": 1.9999999999999998e-05,
+        "diff_low": -0.00012007309456221686,
+        "diff_high": 5.958981657682128e-05,
+        "p_value": 1.0
+      }
+    },
+    {
+      "condition": "rotation",
+      "value": 30.0,
+      "raw": {
+        "value": 0.0010132738879319314,
+        "low": 0.0005734235043715647,
+        "high": 0.0014697450125425336
+      },
+      "biohash": {
+        "value": 0.0024219873561426787,
+        "low": 0.001694934356915359,
+        "high": 0.0034257948979672416
+      },
+      "neural": {
+        "value": 0.0007092917215523187,
+        "low": 0.00038426218699769496,
+        "high": 0.0009524457399039415
+      },
+      "neural_vs_biohash": {
+        "diff_value": -0.00171269563459036,
+        "diff_low": -0.002729468198843882,
+        "diff_high": -0.0010054564064882452,
+        "p_value": 0.001
+      },
+      "neural_vs_raw": {
+        "diff_value": -0.00030398216637961273,
+        "diff_low": -0.0007608200119816545,
+        "diff_high": 9.527338732134396e-05,
+        "p_value": 0.17
+      }
+    }
+  ],
   "scenario": {
     "daily_attempts": 1000000,
     "impostor_share": 0.001,
@@ -229,6 +448,125 @@
           "false_accepts_per_day": 0.19,
           "false_rejects_per_day": 0.0,
           "cost_per_day": 190.0
+        }
+      ]
+    },
+    "partial_0.5": {
+      "raw": [
+        {
+          "operating_point": "EER",
+          "threshold": 0.46353137493133545,
+          "far": 0.006825,
+          "frr": 0.006788935049143796,
+          "false_accepts_per_day": 6.825,
+          "false_rejects_per_day": 6782.146114094652,
+          "cost_per_day": 20389.292228189304,
+          "eer": 0.006825
+        },
+        {
+          "operating_point": "FAR <= 0.001",
+          "threshold": 0.5729478597640991,
+          "far": 0.001,
+          "frr": 0.05258891478366601,
+          "false_accepts_per_day": 1.0,
+          "false_rejects_per_day": 52536.32586888234,
+          "cost_per_day": 106072.65173776468
+        },
+        {
+          "operating_point": "FAR <= 0.0001",
+          "threshold": 0.6846418976783752,
+          "far": 0.0001,
+          "frr": 0.25311581720539067,
+          "false_accepts_per_day": 0.1,
+          "false_rejects_per_day": 252862.7013881853,
+          "cost_per_day": 505825.4027763706
+        },
+        {
+          "operating_point": "minimum cost",
+          "threshold": 0.4451819360256195,
+          "far": 0.00897,
+          "frr": 0.004661059884486729,
+          "false_accepts_per_day": 8.97,
+          "false_rejects_per_day": 4656.398824602243,
+          "cost_per_day": 18282.797649204484
+        }
+      ],
+      "biohash_stolen": [
+        {
+          "operating_point": "EER",
+          "threshold": 0.65234375,
+          "far": 0.013875,
+          "frr": 0.013071233154321571,
+          "false_accepts_per_day": 13.875,
+          "false_rejects_per_day": 13058.16192116725,
+          "cost_per_day": 39991.3238423345,
+          "eer": 0.013598862161396027
+        },
+        {
+          "operating_point": "FAR <= 0.001",
+          "threshold": 0.71484375,
+          "far": 0.00095,
+          "frr": 0.1389198500354646,
+          "false_accepts_per_day": 0.95,
+          "false_rejects_per_day": 138780.9301854291,
+          "cost_per_day": 278511.8603708582
+        },
+        {
+          "operating_point": "FAR <= 0.0001",
+          "threshold": 0.7578125,
+          "far": 9e-05,
+          "frr": 0.3947715067382713,
+          "false_accepts_per_day": 0.09000000000000001,
+          "false_rejects_per_day": 394376.73523153306,
+          "cost_per_day": 788843.4704630661
+        },
+        {
+          "operating_point": "minimum cost",
+          "threshold": 0.64453125,
+          "far": 0.0184,
+          "frr": 0.008308845881041638,
+          "false_accepts_per_day": 18.4,
+          "false_rejects_per_day": 8300.537035160596,
+          "cost_per_day": 35001.07407032119
+        }
+      ],
+      "neural_stolen": [
+        {
+          "operating_point": "EER",
+          "threshold": 0.41627055406570435,
+          "far": 0.00517,
+          "frr": 0.00516769682845275,
+          "false_accepts_per_day": 5.17,
+          "false_rejects_per_day": 5162.529131624297,
+          "cost_per_day": 15495.058263248595,
+          "eer": 0.00516769682845275
+        },
+        {
+          "operating_point": "FAR <= 0.001",
+          "threshold": 0.5311300158500671,
+          "far": 0.001,
+          "frr": 0.047117235788833756,
+          "false_accepts_per_day": 1.0,
+          "false_rejects_per_day": 47070.11855304492,
+          "cost_per_day": 95140.23710608984
+        },
+        {
+          "operating_point": "FAR <= 0.0001",
+          "threshold": 0.6497021913528442,
+          "far": 0.0001,
+          "frr": 0.25666227581315226,
+          "false_accepts_per_day": 0.1,
+          "false_rejects_per_day": 256405.61353733912,
+          "cost_per_day": 512911.22707467823
+        },
+        {
+          "operating_point": "minimum cost",
+          "threshold": 0.3684190511703491,
+          "far": 0.009795,
+          "frr": 0.0012159286655183399,
+          "false_accepts_per_day": 9.795,
+          "false_rejects_per_day": 1214.7127368528215,
+          "cost_per_day": 12224.425473705644
         }
       ]
     }

@@ -95,6 +95,8 @@ One thing that surprised me: for RevoPrint the cheapest threshold (0.668) is loo
 
 All four get the same shorter schedule (20 epochs) so they're comparable with each other, though not exactly with the 60-epoch main model. Each one is evaluated with the key stolen, for linkability, and against two fresh attackers (with and without the key). Variants checkpoint every epoch and finished ones are skipped, the same as the main training.
 
+**What it showed.** Appending the key barely works (the keyless attacker still identifies 99.75% of fingers), gating helps (35%), and key mixing brings everything to chance. The adversarial loss made no measurable difference once mixing was in: the `full` and `film_mix_no_adversary` rows match within their intervals. Earlier in the project the attacker did matter, because it was what exposed that the FiLM-only version could be inverted (see "Protection network" above). So it was useful as a test during design, even though the final model doesn't depend on it. I kept it in training since it costs little, but the README credits the security to the mixing.
+
 **MLflow.** Protection training and the ablation runs log parameters and per-epoch metrics to a SQLite database next to the checkpoints (`<out_dir>/mlflow.db`). I used SQLite instead of MLflow's file store because newer MLflow versions refuse the file store. The run id is saved in the checkpoint, so a resumed run keeps logging into the same MLflow run. If MLflow isn't installed or fails to start, training carries on without it.
 
 ## Engineering

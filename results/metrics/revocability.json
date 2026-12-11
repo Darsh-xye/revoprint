@@ -1,5 +1,6 @@
 {
   "smoke_test": false,
+  "schema": 2,
   "neural": {
     "genuine_mean": 0.98817378282547,
     "old_vs_new_mean": 0.00026767098461277783,

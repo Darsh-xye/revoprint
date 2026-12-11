@@ -1,5 +1,6 @@
 {
   "smoke_test": false,
+  "schema": 2,
   "rows": [
     {
       "condition": "rotation",
