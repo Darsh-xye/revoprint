@@ -19,7 +19,7 @@
 | **Data science** | [Findings notebook](notebooks/findings.ipynb) · [fairness](results/FAIRNESS.md) · [calibration](results/CALIBRATION.md) · [A/B test](results/AB_TEST.md) · [ablation](results/ablation/ABLATION.md) |
 | **Design** | [Why it's built this way](DECISIONS.md), including what didn't work |
 | **Train it yourself** | [Colab notebook](https://colab.research.google.com/github/Darsh-xye/revoprint/blob/main/notebooks/train_colab.ipynb) · [step-by-step guide](COLAB_GUIDE.md) |
-| **Put it online** | [Deployment guide](DEPLOY.md) (Render, your own server, Streamlit Cloud) |
+| **Put it online** | [Streamlit Community Cloud](DEPLOY.md) for a free public link · [Render or your own server](DEPLOY.md#the-web-app-and-api-docker) for the full web app |
 
 ## Why
 
@@ -313,7 +313,7 @@ mlflow ui --backend-store-uri sqlite:///runs/default/mlflow.db
 streamlit run app/streamlit_app.py
 ```
 
-The demo walks through enroll → verify → simulate a breach → revoke → re-enroll → verify. A second page, **Login analytics**, shows the simulated login traffic, the A/B test result and a read-only SQL box. It runs on CPU using the exported models in `checkpoints/demo/`. The bundled sample is one synthetic finger, which is enough for the revocation story; to see an impostor rejected, upload real prints (the model can't tell synthetic fingers apart, see `app/samples/README.md`). Deploying it for free on Streamlit Cloud is covered in [DEPLOY.md](DEPLOY.md).
+The demo walks through enroll → verify → simulate a breach → revoke → re-enroll → verify. A second page, **Login analytics**, shows the simulated login traffic, the A/B test result and a read-only SQL box. It runs on CPU using the exported models in `checkpoints/demo/`. The bundled sample is one synthetic finger, which is enough for the revocation story; to see an impostor rejected, upload real prints (the model can't tell synthetic fingers apart, see `app/samples/README.md`). It's the version to put online: Streamlit Community Cloud hosts it for free with a GitHub login, and it peaks at about 750 MB, well inside the free limits. Steps in [DEPLOY.md](DEPLOY.md).
 
 ## Tech stack
 

@@ -2,8 +2,8 @@
 
 There are two ways to show the project:
 
-- **The web app** (FastAPI + SQLite + Docker): [jump to it](#the-web-app-and-api-docker). This is the main one.
-- **The Streamlit demo**, with the login analytics dashboard: the sections right below. It runs on CPU, so the free Streamlit Community Cloud is enough.
+- **Online, free: the Streamlit demo** on Streamlit Community Cloud, with the login analytics dashboard. The sections right below. No credit card, you sign in with GitHub, and it fits easily in the free limits (the app peaks at about 750 MB of memory; Community Cloud allows up to 2.7 GB).
+- **On your computer: the web app** (FastAPI + SQLite + Docker): [jump to it](#the-web-app-and-api-docker). This is the one that shows the full service.
 
 ## Before deploying
 
@@ -46,6 +46,7 @@ The bundled samples are two scans of one synthetic finger. They're enough for th
 | "Model checkpoints not found" | Upload the 3 files to `checkpoints/demo/`, then reboot the app from the app's menu |
 | torch fails to install | Check the Python version is 3.11 under the app's settings, then reboot |
 | App is asleep | Free apps sleep when idle. Click the button to wake it up |
+| "This app has gone over its resource limits" | Reboot it from the app's menu. Several visitors at once can push it over; it uses about 750 MB per running copy |
 
 ## Running locally
 
