@@ -91,7 +91,7 @@ Every push to `main` that touches the app makes GitHub Actions build the Docker 
 
 1. Get Azure. Students: [Azure for Students](https://azure.microsoft.com/free/students/) gives $100 of credit with no credit card (sign up with your college email). Otherwise the normal free account.
 2. Install the [Azure CLI](https://learn.microsoft.com/cli/azure/install-azure-cli).
-3. Nothing to do for the image: it's already published and public at `ghcr.io/darsh-xye/revoprint-api`. (If Azure ever says it can't pull it, check GitHub → your profile → **Packages** → `revoprint-api` → **Package settings** → visibility is **Public**.)
+3. Make the image public, so Azure can pull it without a password: GitHub → your profile → **Packages** → `revoprint-api` → **Package settings** → **Change visibility** → **Public**. (Only needed once. If there's no package yet, run the "publish image" workflow from the repo's **Actions** tab first.)
 
 **Deploy:**
 
