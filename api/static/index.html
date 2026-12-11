@@ -3,80 +3,211 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>RevoPrint</title>
+  <title>RevoPrint: fingerprints you can revoke</title>
+  <meta name="description" content="Fingerprint sign-in where a stolen database is useless: the server never holds your key, and one click makes old templates worthless.">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/app.js" defer></script>
 </head>
 <body>
-  <header>
-    <div class="wrap">
-      <h1>RevoPrint</h1>
-      <p class="sub">Fingerprint sign-in where the server never holds your key. If the database leaks, you revoke and re-enroll, and the stolen copy stops working.</p>
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="#try"><span class="logo" aria-hidden="true"></span>RevoPrint</a>
+      <nav aria-label="Sections">
+        <a href="#try" class="nav-wide">Try it</a>
+        <a href="#lab" class="lab-link" hidden>Breach Lab</a>
+        <a href="#how">How it works</a>
+        <a href="/docs" class="nav-wide">API</a>
+      </nav>
     </div>
   </header>
 
-  <main class="wrap">
-    <section id="apikey-box" class="card" hidden>
-      <label for="apikey">API key for this server</label>
-      <input id="apikey" type="password" autocomplete="off" placeholder="Ask whoever runs this server">
-    </section>
-
-    <section class="card">
-      <label for="uid">User ID</label>
-      <input id="uid" placeholder="e.g. alice" maxlength="64" autocomplete="username">
-      <p class="hint" id="key-status"></p>
-    </section>
-
-    <nav class="tabs" role="tablist">
-      <button role="tab" data-tab="enroll" aria-selected="true">Enroll</button>
-      <button role="tab" data-tab="verify" aria-selected="false">Sign in</button>
-      <button role="tab" data-tab="account" aria-selected="false">My account</button>
-    </nav>
-
-    <section class="card tab" id="tab-enroll">
-      <h2>Enroll a finger</h2>
-      <div class="drop">
-        <input type="file" id="enroll-img" accept="image/png,image/jpeg,image/bmp">
-        <img id="enroll-prev" alt="" hidden>
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Revocable biometrics</p>
+      <h1>You can't change your fingerprint.<br>You can change what the server stores.</h1>
+      <p class="lede">RevoPrint mixes your print with a secret key that never leaves your device. If the database is stolen, the attacker gets templates without keys, and one revoke makes them worthless.</p>
+      <div class="hero-cta">
+        <a class="btn primary" href="#lab" id="cta-lab" hidden>Run the breach simulation</a>
+        <a class="btn" href="#try">Enroll a finger</a>
       </div>
-      <label class="check"><input type="checkbox" id="consent"> I agree to my fingerprint being processed to create a protected template. The raw image is not stored.</label>
-      <label class="check"><input type="checkbox" id="remember" checked> Keep my key in this browser</label>
-      <button class="primary" id="enroll-btn">Enroll</button>
-    </section>
+    </div>
+  </section>
 
-    <section class="card tab" id="tab-verify" hidden>
-      <h2>Sign in</h2>
-      <div class="drop">
-        <input type="file" id="verify-img" accept="image/png,image/jpeg,image/bmp">
-        <img id="verify-prev" alt="" hidden>
-      </div>
-      <label for="verify-key">Key <span class="hint">(filled in if this browser has it)</span></label>
-      <input id="verify-key" placeholder="16 characters" autocomplete="off" spellcheck="false">
-      <button class="primary" id="verify-btn">Sign in</button>
-    </section>
+  <div class="wrap layout">
+    <main>
+      <!-- ============ TRY IT ============ -->
+      <section id="try" class="block">
+        <h2 class="section-title">Try it</h2>
+        <p class="section-sub">Use the sample prints or upload your own image. The key is kept in this browser, the way a phone app would keep it.</p>
 
-    <section class="card tab" id="tab-account" hidden>
-      <h2>My account</h2>
-      <p class="hint">Both actions need your finger and your current key, so nobody else can do them for you.</p>
-      <div class="drop">
-        <input type="file" id="acct-img" accept="image/png,image/jpeg,image/bmp">
-        <img id="acct-prev" alt="" hidden>
-      </div>
-      <label for="acct-key">Key</label>
-      <input id="acct-key" placeholder="16 characters" autocomplete="off" spellcheck="false">
-      <div class="row">
-        <button id="revoke-btn">Revoke key</button>
-        <button class="danger" id="delete-btn">Delete my account</button>
-      </div>
-      <p class="hint">Revoke: your stored template is deleted and you enroll again with a new key. Use it if you think your key or the server's data leaked.<br>Delete: everything about you is erased.</p>
-    </section>
+        <div id="apikey-box" class="card" hidden>
+          <label for="apikey">API key for this server</label>
+          <input id="apikey" type="password" autocomplete="off" placeholder="Ask whoever runs this server">
+        </div>
 
-    <section id="result" class="result" hidden aria-live="polite"></section>
-  </main>
+        <div class="card">
+          <label for="uid">User ID</label>
+          <input id="uid" placeholder="e.g. alice" maxlength="64" autocomplete="username">
+          <p class="hint" id="key-status"></p>
+        </div>
 
-  <footer class="wrap">
-    <a href="/docs">API docs</a> · <a href="https://github.com/Darsh-xye/revoprint">Source</a>
-    <span class="hint">· Research prototype, no real fingerprint sensor.</span>
+        <div class="tabs" role="tablist" aria-label="Actions">
+          <button role="tab" data-tab="enroll" aria-selected="true">Enroll</button>
+          <button role="tab" data-tab="verify" aria-selected="false">Sign in</button>
+          <button role="tab" data-tab="account" aria-selected="false">My account</button>
+        </div>
+
+        <div class="card tab" id="tab-enroll">
+          <div class="slot" data-slot="enroll" data-default="1"></div>
+          <label class="check"><input type="checkbox" id="consent"> I agree to my fingerprint being processed into a protected template. The image itself is not stored.</label>
+          <label class="check"><input type="checkbox" id="remember" checked> Keep my key in this browser</label>
+          <button class="btn primary wide" id="enroll-btn">Enroll</button>
+        </div>
+
+        <div class="card tab" id="tab-verify" hidden>
+          <div class="slot" data-slot="verify" data-default="2"></div>
+          <label for="verify-key">Key <span class="hint">(filled in if this browser has it)</span></label>
+          <input id="verify-key" class="mono" placeholder="16 characters" autocomplete="off" spellcheck="false">
+          <button class="btn primary wide" id="verify-btn">Sign in</button>
+        </div>
+
+        <div class="card tab" id="tab-account" hidden>
+          <p class="hint">Both need your finger and your current key, so nobody else can do them for you.</p>
+          <div class="slot" data-slot="account" data-default="2"></div>
+          <label for="acct-key">Key</label>
+          <input id="acct-key" class="mono" placeholder="16 characters" autocomplete="off" spellcheck="false">
+          <div class="row">
+            <button class="btn" id="revoke-btn">Revoke key</button>
+            <button class="btn danger" id="delete-btn">Delete my account</button>
+          </div>
+          <p class="hint">Revoke deletes your template; enroll again to get a new key. Delete erases everything about you.</p>
+        </div>
+
+        <div id="result" class="result" hidden aria-live="polite"></div>
+      </section>
+
+      <!-- ============ BREACH LAB ============ -->
+      <section id="lab" class="block" hidden>
+        <h2 class="section-title">Breach Lab</h2>
+        <p class="section-sub">Alice uses the same finger at two services, her bank and her gym. Then both databases get stolen. Play the attacker, then play Alice. Everything here runs on the real model, in a sandbox that never touches real users.</p>
+
+        <ol class="steps">
+          <li class="step" id="step-1" data-state="active">
+            <div class="step-head"><span class="num">1</span><h3>Alice signs up twice</h3></div>
+            <p>Same finger, a different key at each service. Each key stays on Alice's phone.</p>
+            <div class="slot" data-slot="lab" data-default="1"></div>
+            <button class="btn primary" id="lab-enroll">Enroll Alice at the Bank and the Gym</button>
+            <div class="out" id="out-1"></div>
+          </li>
+
+          <li class="step" id="step-2" data-state="locked">
+            <div class="step-head"><span class="num">2</span><h3>The breach</h3></div>
+            <p>An attacker copies both databases. Here's everything they get.</p>
+            <button class="btn danger" id="lab-steal" disabled>Steal the databases</button>
+            <div class="out" id="out-2"></div>
+          </li>
+
+          <li class="step" id="step-3" data-state="locked">
+            <div class="step-head"><span class="num">3</span><h3>Attack</h3></div>
+            <p>Three things an attacker would try with the stolen data.</p>
+            <div class="attacks">
+              <div class="attack">
+                <h4>Track Alice across services</h4>
+                <p class="hint">Do the Bank row and the Gym row belong to the same person?</p>
+                <button class="btn" id="atk-link" disabled>Try to link</button>
+                <div class="out" id="out-link"></div>
+              </div>
+              <div class="attack">
+                <h4>Use a photo of her finger</h4>
+                <p class="hint">The attacker lifted her print from a glass, but has to guess the key.</p>
+                <button class="btn" id="atk-photo" disabled>Sign in as Alice</button>
+                <div class="out" id="out-photo"></div>
+              </div>
+              <div class="attack">
+                <h4>Replay the stolen template</h4>
+                <p class="hint">Send the stolen Bank template straight to the matcher.</p>
+                <button class="btn" id="atk-replay" disabled>Replay at the Bank</button>
+                <div class="out" id="out-replay"></div>
+              </div>
+            </div>
+          </li>
+
+          <li class="step" id="step-4" data-state="locked">
+            <div class="step-head"><span class="num">4</span><h3>Alice revokes</h3></div>
+            <p>The Bank tells Alice about the breach. She revokes and re-enrolls with the same finger. Her phone gets a new key.</p>
+            <button class="btn primary" id="lab-revoke" disabled>Revoke and re-enroll at the Bank</button>
+            <div class="out" id="out-4"></div>
+          </li>
+
+          <li class="step" id="step-5" data-state="locked">
+            <div class="step-head"><span class="num">5</span><h3>The attacker tries again</h3></div>
+            <p>Same stolen data, same finger. Alice signs in with her new key.</p>
+            <div class="row">
+              <button class="btn danger" id="lab-again" disabled>Replay the stolen template again</button>
+              <button class="btn" id="lab-alice" disabled>Alice signs in</button>
+            </div>
+            <div class="out" id="out-5"></div>
+          </li>
+        </ol>
+        <div class="row lab-foot">
+          <button class="btn" id="lab-reset">Start over</button>
+          <span class="hint" id="lab-id"></span>
+        </div>
+      </section>
+
+      <!-- ============ HOW IT WORKS ============ -->
+      <section id="how" class="block">
+        <h2 class="section-title">How it works</h2>
+        <div class="pipeline" role="img" aria-label="Fingerprint goes into a ResNet-18 encoder producing a 512-number embedding that is never stored. The embedding and your key go into the protector network, which outputs a 256-number template. Only the template is stored; the key stays on your device.">
+          <div class="node"><span class="node-k">Your finger</span><span class="node-v">image</span></div>
+          <div class="arrow" aria-hidden="true"></div>
+          <div class="node"><span class="node-k">Encoder</span><span class="node-v">ResNet-18 + ArcFace</span></div>
+          <div class="arrow" aria-hidden="true"><span>512-d, not stored</span></div>
+          <div class="node accent"><span class="node-k">Protector</span><span class="node-v">key-gated network</span>
+            <span class="key-in">🔑 your key, from your device</span></div>
+          <div class="arrow" aria-hidden="true"><span>256-d</span></div>
+          <div class="node"><span class="node-k">Database</span><span class="node-v">template only</span></div>
+        </div>
+
+        <div class="tiles">
+          <div class="tile"><span class="tile-v">0.00%</span><span class="tile-k">stolen templates accepted after a revoke</span></div>
+          <div class="tile"><span class="tile-v">0.026</span><span class="tile-k">linkability D<sub>sys</sub> across services (0 = unlinkable, 1 = fully linkable)</span></div>
+          <div class="tile"><span class="tile-v">0%</span><span class="tile-k">of fingerprints rebuilt by a trained attacker who has templates but no keys</span></div>
+          <div class="tile"><span class="tile-v">0.01%</span><span class="tile-k">equal error rate, same as the unprotected model</span></div>
+        </div>
+
+        <figure class="chart-card">
+          <figcaption>
+            <strong>Half the print missing: equal error rate</strong>
+            <span class="hint">Lower is better. SOCOFing test set, people never seen in training.</span>
+          </figcaption>
+          <div class="bars" id="bars"></div>
+          <table class="sr-only">
+            <caption>Equal error rate with 50% of the print missing</caption>
+            <tr><th>System</th><th>EER</th></tr>
+            <tr><td>Unprotected embedding</td><td>0.68%</td></tr>
+            <tr><td>BioHashing</td><td>1.35%</td></tr>
+            <tr><td>RevoPrint</td><td>0.52%</td></tr>
+          </table>
+        </figure>
+
+        <p class="honest"><strong>The catch:</strong> security rests on the key. An attacker with both a template <em>and</em> its key rebuilt the embedding every time in our tests, so keys belong in a phone keystore or a smart card, never in the same database.</p>
+      </section>
+    </main>
+
+    <aside id="feed" class="feed" hidden aria-label="Live activity">
+      <div class="feed-head"><span class="pulse" aria-hidden="true"></span>Live activity</div>
+      <ol id="feed-list"></ol>
+      <p class="hint feed-empty" id="feed-empty">Nothing yet. Enroll a finger or run the lab.</p>
+    </aside>
+  </div>
+
+  <footer class="wrap foot">
+    <a href="/docs">API docs</a> · <a href="https://github.com/Darsh-xye/revoprint">Source on GitHub</a>
+    <span class="hint">· Research prototype. Sample prints are synthetic; no fingerprint sensor is used.</span>
   </footer>
+
+  <div id="tip" class="tip" role="tooltip" hidden></div>
 </body>
 </html>

@@ -81,9 +81,7 @@ def test_enroll_verify_revoke_flow(client):
     bad = verify(client, "alice", wrong(token)).json()
     assert bad["match"] is False and bad["score"] < ok["score"]
 
-    # breach: attacker copies the template; the user revokes and re-enrolls
-    leaked = client.get("/v1/demo/templates").json()["alice"]
-    assert client.post("/v1/demo/replay/alice", json={"template": leaked}).json()["match"] is True
+    # the user revokes and re-enrolls
     assert verify(client, "alice", wrong(token), action="revoke").status_code == 403
     assert verify(client, "alice", token, action="revoke").status_code == 200
     assert verify(client, "alice", token).status_code == 404
@@ -91,7 +89,6 @@ def test_enroll_verify_revoke_flow(client):
     assert r2.status_code == 201 and r2.json()["key_version"] == 2
     new_token = r2.json()["key_token"]
     assert new_token != token
-    assert client.post("/v1/demo/replay/alice", json={"template": leaked}).json()["match"] is False
     assert verify(client, "alice", token).json()["match"] is False      # old key is dead
     assert verify(client, "alice", new_token).json()["match"] is True
 
@@ -185,7 +182,78 @@ def test_rate_limit(make_client):
 
 def test_demo_routes_off_by_default(make_client):
     with make_client(demo=False) as c:
-        assert c.get("/v1/demo/templates").status_code == 404
+        assert c.get("/health").json()["demo_routes"] is False
+        assert c.get("/v1/demo/feed").status_code == 404
+        assert c.post("/v1/demo/lab/enroll", files=img(IMG1), data={"service": "bank"}).status_code == 404
+
+
+def lab_enroll(c, service, lab_id=None):
+    data = {"service": service}
+    if lab_id:
+        data["lab_id"] = lab_id
+    r = c.post("/v1/demo/lab/enroll", files=img(IMG1), data=data)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_breach_lab_story(client):
+    """The whole Breach Lab: two services, breach, three attacks, revoke, attack again."""
+    bank = lab_enroll(client, "bank")
+    lab = bank["lab_id"]
+    gym = lab_enroll(client, "gym", lab)
+    assert len(bank["template"]) == 256 and bank["key_token"] != gym["key_token"]
+
+    dump = client.get(f"/v1/demo/lab/{lab}/dump").json()
+    assert dump["keys_found"] == 0
+    rows = {r["service"]: r for r in dump["rows"]}
+    assert set(rows) == {"bank", "gym"} and all("key_token" not in r and "seed" not in str(r) for r in dump["rows"])
+    stolen = rows["bank"]["template"]
+
+    # attack A: same finger at two services can't be linked, unlike raw embeddings
+    linked = float(np.dot(rows["bank"]["template"], rows["gym"]["template"]))
+    raw = client.post("/v1/demo/raw-compare",
+                      files={"image_a": ("a.png", IMG1, "image/png"),
+                             "image_b": ("b.png", IMG2, "image/png")}).json()
+    assert abs(linked) < 0.3 and raw["linked"] is True and raw["score"] > 0.8
+    # attack B: right finger, guessed key
+    assert verify(client, bank["user_id"], "0123456789abcdef").json()["match"] is False
+    # attack C: replay works before the revoke
+    r = client.post(f"/v1/demo/lab/{lab}/replay", json={"service": "bank", "template": stolen}).json()
+    assert r["match"] is True
+
+    assert client.post(f"/v1/demo/lab/{lab}/revoke", json={"service": "bank"}).status_code == 200
+    new = lab_enroll(client, "bank", lab)
+    assert new["key_version"] == 2
+    assert abs(float(np.dot(stolen, new["template"]))) < 0.3
+    r = client.post(f"/v1/demo/lab/{lab}/replay", json={"service": "bank", "template": stolen}).json()
+    assert r["match"] is False
+    assert verify(client, new["user_id"], new["key_token"]).json()["match"] is True
+
+    feed = client.get("/v1/demo/feed").json()
+    assert feed and all(f["user"].startswith("lab · ") for f in feed)
+
+
+def test_lab_never_exposes_real_users(client):
+    enroll(client, "realuser")
+    lab = lab_enroll(client, "bank")["lab_id"]
+    dump = client.get(f"/v1/demo/lab/{lab}/dump").json()
+    assert [r["user_id"] for r in dump["rows"]] == [f"lab-{lab}-bank"]
+    assert client.get("/v1/demo/lab/zzzzzzzz/dump").status_code == 422
+    assert client.get("/v1/demo/lab/00000000/dump").status_code == 404
+    assert client.post(f"/v1/demo/lab/{lab}/replay",
+                       json={"service": "realuser", "template": [0.0] * 256}).status_code == 400
+    feed = client.get("/v1/demo/feed").json()
+    assert "realuser" not in str(feed) and any(f["user"] == "r•••" for f in feed)
+
+
+def test_lab_users_expire(client):
+    from api.main import app
+    lab = lab_enroll(client, "bank")["lab_id"]
+    store = app.state.store
+    with store.connect() as con:
+        con.execute("UPDATE users SET created_at = 0 WHERE user_id LIKE 'lab-%'")
+    lab_enroll(client, "gym")                       # any lab enroll purges expired labs
+    assert client.get(f"/v1/demo/lab/{lab}/dump").status_code == 404
 
 
 def test_data_survives_restart(make_client):

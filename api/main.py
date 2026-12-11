@@ -333,33 +333,130 @@ def metrics(request: Request):
     return request.app.state.metrics.render()
 
 
-# ---------------- breach simulation (REVOPRINT_DEMO=1 only) ----------------
+# ---------------- breach lab (REVOPRINT_DEMO=1 only) ----------------
+# A sandbox for showing what a database breach gets an attacker. Lab users live under
+# ids "lab-<lab_id>-<service>", are deleted after LAB_TTL_S, and the "stolen database"
+# route only ever returns lab rows, so real users are never exposed even with demo on.
+LAB_TTL_S = 2 * 3600
+LAB_ID = PathParam(pattern=r"^[0-9a-f]{8}$", description="8 hex characters")
+SERVICES = ("bank", "gym")
+
+
 def require_demo(request: Request):
     if not request.app.state.settings.demo:
         raise HTTPException(404, "Not Found")
 
 
 demo = [Depends(require_demo), Depends(require_client)]
+demo_limited = demo + [Depends(rate_limit)]
 
 
-@app.get("/v1/demo/templates", dependencies=demo, tags=["demo"])
-def dump_templates(store: Store = Depends(get_store)):
-    """What an attacker gets from a stolen database: templates, no keys."""
-    return store.all_templates()
+def lab_user(lab_id: str, service: str) -> str:
+    if service not in SERVICES:
+        raise HTTPException(400, f"service must be one of {', '.join(SERVICES)}")
+    return f"lab-{lab_id}-{service}"
 
 
-@app.post("/v1/demo/replay/{user_id}", dependencies=demo, tags=["demo"])
-def replay(body: ReplayIn, user_id: str = USER_ID,
-           store: Store = Depends(get_store), models=Depends(get_models)):
-    """Compare a leaked template with what is stored now. Before a revoke this matches;
-    after revoke + re-enroll it should not."""
-    stored = store.get_template(user_id)
+def _rounded(vec) -> list[float]:
+    return [round(float(v), 5) for v in vec]
+
+
+class LabServiceIn(BaseModel):
+    service: str
+
+
+class LabReplayIn(BaseModel):
+    service: str
+    template: list[float]
+
+
+@app.post("/v1/demo/lab/enroll", dependencies=demo_limited, tags=["breach lab"])
+async def lab_enroll(image: UploadFile = File(...), service: str = Form(...),
+                     lab_id: str | None = Form(None),
+                     store: Store = Depends(get_store), models=Depends(get_models)):
+    """Enroll the lab's 'Alice' at one of two services, each with its own key. Unlike the
+    real enroll this returns the template too, so the page can draw it."""
+    if lab_id is None:
+        lab_id = uuid.uuid4().hex[:8]
+    elif not re.fullmatch(r"[0-9a-f]{8}", lab_id):
+        raise HTTPException(400, "lab_id must be 8 hex characters")
+    store.purge_prefix("lab-", LAB_TTL_S)
+    uid = lab_user(lab_id, service)
+    user = store.get_user(uid)
+    if user and user["status"] == "active":
+        raise HTTPException(409, "already enrolled at this service; revoke first")
+    gray = await read_image(image)
+    seed = new_key_seed()
+    tpl = template_for(models, gray, seed)
+    user = store.save_template(uid, tpl)
+    store.log(uid, "enroll")
+    return {"lab_id": lab_id, "service": service, "user_id": uid, "key_token": to_token(seed),
+            "key_version": user["key_version"], "template": _rounded(tpl)}
+
+
+@app.get("/v1/demo/lab/{lab_id}/dump", dependencies=demo, tags=["breach lab"])
+def lab_dump(lab_id: str = LAB_ID, store: Store = Depends(get_store)):
+    """Everything an attacker gets by copying the lab's slice of the database."""
+    rows = store.users_with_prefix(f"lab-{lab_id}-")
+    if not rows:
+        raise HTTPException(404, "no such lab (labs are deleted after 2 hours)")
+    return {"rows": [{"user_id": r["user_id"], "service": r["user_id"].rsplit("-", 1)[1],
+                      "status": r["status"], "key_version": r["key_version"],
+                      "template": None if r["template"] is None else
+                      _rounded(np.frombuffer(r["template"], dtype=np.float32))}
+                     for r in rows],
+            "keys_found": 0,
+            "note": "the users table has no key column; keys only ever existed on the user's side"}
+
+
+@app.post("/v1/demo/lab/{lab_id}/replay", dependencies=demo, tags=["breach lab"])
+def lab_replay(body: LabReplayIn, lab_id: str = LAB_ID,
+               store: Store = Depends(get_store), models=Depends(get_models)):
+    """The attacker submits a stolen template straight to the matcher."""
+    uid = lab_user(lab_id, body.service)
+    stored = store.get_template(uid)
     if stored is None:
-        raise HTTPException(404, "user not enrolled (or revoked)")
+        raise HTTPException(404, "not enrolled at this service (revoked?)")
     leaked = np.asarray(body.template, dtype=np.float32)
     if leaked.shape != stored.shape:
         raise HTTPException(400, f"template must have {stored.size} values")
     score = float(np.dot(leaked, stored))
     ok = score >= models.threshold
-    store.log(user_id, "replay", score, ok)
-    return {"user_id": user_id, "match": ok, "score": round(score, 4)}
+    store.log(uid, "replay", score, ok)
+    return {"service": body.service, "match": ok, "score": round(score, 4),
+            "threshold": round(models.threshold, 4)}
+
+
+@app.post("/v1/demo/lab/{lab_id}/revoke", dependencies=demo, tags=["breach lab"])
+def lab_revoke(body: LabServiceIn, lab_id: str = LAB_ID, store: Store = Depends(get_store)):
+    uid = lab_user(lab_id, body.service)
+    if store.get_user(uid) is None:
+        raise HTTPException(404, "not enrolled at this service")
+    store.revoke(uid)
+    store.log(uid, "revoke", None, True)
+    return {"service": body.service, "status": "revoked"}
+
+
+@app.post("/v1/demo/raw-compare", dependencies=demo_limited, tags=["breach lab"])
+async def raw_compare(image_a: UploadFile = File(...), image_b: UploadFile = File(...),
+                      models=Depends(get_models)):
+    """What a system WITHOUT template protection would store: the plain embedding.
+    Two services storing it would see the same person as near-identical vectors."""
+    ea = models.embed(await read_image(image_a))
+    eb = models.embed(await read_image(image_b))
+    score = float(torch.nn.functional.cosine_similarity(ea[None], eb[None])[0])
+    thr = float(models.meta.get("raw_threshold", 0.5))
+    return {"score": round(score, 4), "threshold": round(thr, 4), "linked": score >= thr}
+
+
+@app.get("/v1/demo/feed", dependencies=demo, tags=["breach lab"])
+def feed(store: Store = Depends(get_store)):
+    """Recent activity for the live panel. User ids are masked."""
+    def mask(uid: str) -> str:
+        if uid.startswith("lab-"):
+            return "lab · " + uid.rsplit("-", 1)[1]
+        return uid[0] + "•••" if uid else "?"
+    return [{"ts": a["ts"], "kind": a["kind"], "user": mask(a["user_id"]),
+             "accepted": None if a["accepted"] is None else bool(a["accepted"]),
+             "score": None if a["score"] is None else round(a["score"], 3)}
+            for a in store.recent_attempts(25)]

@@ -121,11 +121,21 @@ class Store:
                                (limit, offset)).fetchall()
         return [dict(r) for r in rows]
 
-    def all_templates(self) -> dict[str, list[float]]:
+    def users_with_prefix(self, prefix: str) -> list[dict]:
+        """Rows (template included) whose id starts with `prefix`. Used by the breach lab."""
+        like = prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         with self.connect() as con:
-            rows = con.execute("SELECT user_id, template FROM users "
-                               "WHERE template IS NOT NULL").fetchall()
-        return {r["user_id"]: np.frombuffer(r["template"], dtype=np.float32).tolist() for r in rows}
+            rows = con.execute("SELECT * FROM users WHERE user_id LIKE ? ESCAPE '\\' "
+                               "ORDER BY user_id", (like,)).fetchall()
+        return [dict(r) for r in rows]
+
+    def purge_prefix(self, prefix: str, older_than_s: float) -> int:
+        """Delete sandbox users (and their attempts) created more than `older_than_s` ago."""
+        cutoff = time.time() - older_than_s
+        old = [u["user_id"] for u in self.users_with_prefix(prefix) if u["created_at"] < cutoff]
+        for uid in old:
+            self.delete_user(uid)
+        return len(old)
 
     # ---- attempts ----
     def log(self, user_id: str, kind: str, score: float | None = None,
@@ -151,6 +161,12 @@ class Store:
         with self.connect() as con:
             rows = con.execute("SELECT ts, kind, score, accepted FROM attempts WHERE user_id = ? "
                                "ORDER BY id DESC LIMIT ?", (user_id, limit)).fetchall()
+        return [dict(r) for r in rows]
+
+    def recent_attempts(self, limit: int = 25) -> list[dict]:
+        with self.connect() as con:
+            rows = con.execute("SELECT user_id, ts, kind, score, accepted FROM attempts "
+                               "ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         return [dict(r) for r in rows]
 
     def purge_attempts(self, older_than_days: float) -> int:

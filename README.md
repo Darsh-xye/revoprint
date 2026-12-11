@@ -240,6 +240,14 @@ docker compose up --build
 
 Then open http://localhost:8000 for the web page, or http://localhost:8000/docs for the API.
 
+The page has three parts:
+
+- **Try it**: enroll, sign in, revoke or delete, using the sample prints or your own image. Scores are shown on a meter against the threshold.
+- **Breach Lab**: a five-step story on the real model. Alice enrolls the same finger at a bank and a gym, both databases are stolen, and you try three attacks: linking her across the two services, signing in with a photo of her finger and a guessed key, and replaying the stolen template. The replay works, which is the point: she revokes, re-enrolls, and the same stolen template is rejected. Templates are drawn as 16×16 heatmaps so you can see that the same finger under two keys looks unrelated.
+- **How it works**: the pipeline and the headline results.
+
+A live activity panel shows sign-ins, rejections and attacks as they happen, with user IDs masked.
+
 ```bash
 # enroll (consent is required): returns a key_token, shown once
 curl -F image=@app/samples/synthetic_fingerA_1.png -F consent=true localhost:8000/v1/users/alice/enroll
@@ -257,7 +265,7 @@ curl -F image=@app/samples/synthetic_fingerA_2.png -F key_token=<token> localhos
 | `GET /v1/admin/users`, `/v1/admin/stats` | admin | list users, counts and accept rate |
 | `POST /v1/admin/users/{id}/revoke`, `DELETE /v1/admin/users/{id}` | admin | for users who lost their key |
 | `GET /metrics` | admin | Prometheus counters |
-| `GET /v1/demo/...` | `REVOPRINT_DEMO=1` | breach simulation: dump templates, replay a stolen one |
+| `/v1/demo/lab/...`, `/v1/demo/raw-compare`, `/v1/demo/feed` | `REVOPRINT_DEMO=1` | Breach Lab sandbox and the live activity feed |
 
 What makes it more than a demo:
 

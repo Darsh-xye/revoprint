@@ -76,7 +76,7 @@ docker compose down        # stop; users are kept in the revoprint-data volume
 docker compose down -v     # stop and wipe the database
 ```
 
-For the breach demo routes, set `REVOPRINT_DEMO=1` in `.env`. Don't do that on anything public.
+The Breach Lab and the live activity panel are on by default with compose (`REVOPRINT_DEMO=1`). The lab only touches its own sandbox users, so it's fine to leave on for a public demo; set it to `0` for a deployment with real users if you don't want the activity panel.
 
 If Docker Hub says "429 Too Many Requests" when pulling the base image, run `docker login` (free account) or wait a bit.
 
@@ -88,6 +88,7 @@ If Docker Hub says "429 Too Many Requests" when pulling the base image, run `doc
    - `REVOPRINT_API_KEYS`: a key you make (the web page will ask for it)
    - `REVOPRINT_ADMIN_KEY`: a different key
    - `FORWARDED_ALLOW_IPS`: `*` (so the rate limit sees real visitor IPs, not Render's proxy)
+   - `REVOPRINT_DEMO`: `1` to show the Breach Lab
 4. Deploy. You get `https://<name>.onrender.com` with HTTPS already set up.
 
 The free tier sleeps after 15 minutes idle (the first request then takes ~30 s) and has no persistent disk, so the database resets on every redeploy or restart. Fine for showing it to people; for keeps, add a paid disk mounted at `/data`.
